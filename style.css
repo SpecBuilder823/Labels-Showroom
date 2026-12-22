@@ -496,6 +496,100 @@ main > .row:first-child button:hover {
         no-repeat 13px center;
 }
 
+/* ==========================================
+   PRICE CHANGE NOTIFICATIONS
+========================================== */
+
+.price-alert {
+
+    background: #fffaf0;
+
+    border: 1px solid #d9bd85;
+    border-left: 4px solid #b58d4a;
+
+    border-radius: 10px;
+
+    padding: 20px;
+
+    margin: 20px 0;
+
+}
+
+
+/* NOTIFICATION TITLE */
+
+.price-alert::before {
+
+    content: "PRICE UPDATES";
+
+    display: block;
+
+    color: #896623;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 2px;
+
+    margin-bottom: 15px;
+
+}
+
+
+/* PRODUCT INFORMATION */
+
+.price-alert p {
+
+    color: #171717;
+
+    padding-bottom: 10px;
+
+    border-bottom: 1px solid #eee4d0;
+
+    font-size: 14px;
+
+}
+
+
+/* NOTIFICATION BUTTONS */
+
+.price-alert button {
+
+    background: #151515;
+    color: #e4c58a;
+
+    border: 1px solid #151515;
+
+    padding: 11px 16px;
+
+    margin-right: 8px;
+    margin-top: 8px;
+
+    border-radius: 6px;
+
+    font-size: 13px;
+
+}
+
+
+/* BUTTON HOVER */
+
+.price-alert button:hover {
+
+    background: #332a1c;
+
+    border-color: #b58d4a;
+
+}
+
+
+/* HIDE EMPTY NOTIFICATIONS */
+
+.price-alert[hidden] {
+
+    display: none;
+
+}
 
 /* ==========================================
    PRODUCT SECTIONS
