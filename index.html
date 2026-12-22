@@ -116,7 +116,37 @@
             SETTINGS
         </div>
 
+<!-- PRODUCT MANAGEMENT -->
 
+<div class="settings-title">
+    PRODUCT MANAGEMENT
+</div>
+
+
+<!-- IMPORT M3 EXCEL -->
+
+<button onclick="closeSettings(); by('m3File').click()">
+    Import Excel
+</button>
+
+
+<!-- HIDDEN EXCEL INPUT -->
+
+<input
+    type="file"
+    id="m3File"
+    accept=".xlsx"
+    hidden
+    onchange="importM3(this.files[0]); this.value = ''"
+>
+
+
+<!-- DATA MANAGEMENT -->
+
+<div class="settings-title">
+    DATA MANAGEMENT
+</div>
+        
         <!-- BACKUP DATA -->
 
         <button onclick="backup(); closeSettings()">
@@ -430,6 +460,13 @@
          JAVASCRIPT FILES
     ========================================== -->
 
+    <!-- EXCEL FILE READER -->
+
+<script
+    src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"
+    integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"
+    crossorigin="anonymous">
+</script>
 
     <!-- QR CODE GENERATOR -->
 
