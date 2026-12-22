@@ -47,36 +47,102 @@
             alt="The Ensuite Bath &amp; Kitchen Showroom"
         >
 
+<!-- SETTINGS MENU -->
 
-        <!-- INTERNAL WORKSPACE TEXT -->
+<div class="settings-container">
 
-        <span class="dim">
-            Internal workspace
-        </span>
+    <button
+        class="settings-button"
+        onclick="toggleSettings()"
+        aria-label="Settings"
+        aria-expanded="false"
+        aria-controls="settingsMenu"
+        id="settingsButton"
+    >
 
-
-        <!-- BACKUP BUTTON -->
-
-        <button onclick="backup()">
-            Backup
-        </button>
-
-
-        <!-- RESTORE BUTTON -->
-
-        <button onclick="by('file').click()">
-            Restore
-        </button>
-
-
-        <!-- HIDDEN BACKUP FILE INPUT -->
-
-        <input
-            type="file"
-            id="file"
-            hidden
-            accept=".json"
+        <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
         >
+
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18
+                a2 2 0 0 1-1 1.73l-.43.25
+                a2 2 0 0 1-2 0l-.15-.08
+                a2 2 0 0 0-2.73.73l-.22.38
+                a2 2 0 0 0 .73 2.73l.15.1
+                a2 2 0 0 1 1 1.72v.51
+                a2 2 0 0 1-1 1.74l-.15.09
+                a2 2 0 0 0-.73 2.73l.22.38
+                a2 2 0 0 0 2.73.73l.15-.08
+                a2 2 0 0 1 2 0l.43.25
+                a2 2 0 0 1 1 1.73V20
+                a2 2 0 0 0 2 2h.44
+                a2 2 0 0 0 2-2v-.18
+                a2 2 0 0 1 1-1.73l.43-.25
+                a2 2 0 0 1 2 0l.15.08
+                a2 2 0 0 0 2.73-.73l.22-.38
+                a2 2 0 0 0-.73-2.73l-.15-.09
+                a2 2 0 0 1-1-1.74v-.51
+                a2 2 0 0 1 1-1.72l.15-.1
+                a2 2 0 0 0 .73-2.73l-.22-.38
+                a2 2 0 0 0-2.73-.73l-.15.08
+                a2 2 0 0 1-2 0l-.43-.25
+                a2 2 0 0 1-1-1.73V4
+                a2 2 0 0 0-2-2z">
+            </path>
+
+            <circle cx="12" cy="12" r="3"></circle>
+
+        </svg>
+
+    </button>
+
+
+    <!-- SETTINGS DROPDOWN -->
+
+    <div
+        class="settings-menu"
+        id="settingsMenu"
+        hidden
+    >
+
+        <div class="settings-title">
+            SETTINGS
+        </div>
+
+
+        <!-- BACKUP DATA -->
+
+        <button onclick="backup(); closeSettings()">
+            Backup Data
+        </button>
+
+
+        <!-- RESTORE DATA -->
+
+        <button onclick="closeSettings(); by('file').click()">
+            Restore Data
+        </button>
+
+    </div>
+
+
+    <!-- HIDDEN BACKUP FILE INPUT -->
+
+    <input
+        type="file"
+        id="file"
+        hidden
+        accept=".json"
+    >
+
+</div>
 
     </header>
 
