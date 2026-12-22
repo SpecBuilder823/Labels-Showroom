@@ -20,7 +20,6 @@ nav .active b{color:#fff;background:#211f1b}
 aside button:hover{background:#232323;color:white;border-color:#51452d}
 aside>.plain{border:1px dashed #63543c;width:100%}
 main>.row:first-child small{display:flex;align-items:center;gap:9px;text-transform:uppercase;letter-spacing:2.2px;font-size:11px}
-main>.row:first-child small:before{content:"";width:25px;height:1px;background:#ad8439}
 h1{font-size:clamp(34px,3.1vw,48px);letter-spacing:-1.6px;margin-bottom:0}
 main>.row:first-child button{background:#151515;color:#f5dcab;padding:14px 19px;white-space:nowrap}
 main>.row:first-child button:hover{background:#30281c}
