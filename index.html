@@ -1,19 +1,380 @@
-<!doctype html><html lang="en-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Label Manager | The Ensuite</title>
-<link rel="stylesheet" href="style.css?v=gold">
-<header><img class="brand" src="TheEnsuiteLogo_WhiteOnBlack.jpg" alt="The Ensuite Bath &amp; Kitchen Showroom"><span class="dim">Internal workspace</span><button onclick="backup()">Backup</button><button onclick="by('file').click()">Restore</button><input type="file" id="file" hidden accept=".json"></header>
-<div class="layout">
-<aside><small>SECTIONS</small><nav id="nav"></nav><button class="plain" onclick="sectionForm()">＋ New section</button></aside>
-<main>
-<div class="row"><div><small>Digital Showroom</small><h1>Label Manager</h1></div><button class="dark" onclick="edit()">＋ New label</button></div>
-<div class="row filters"><input id="search" type="search" placeholder="Search brand, model or product" aria-label="Search labels"><button id="print" onclick="printSet()">Print labels</button></div>
-<div id="list"></div>
-<p class="dim" id="status">Saved in this browser only. Back up your work before switching devices.</p></main>
-<section id="side"><small>LABEL PREVIEW</small><div id="preview"></div>
-<details open><summary>Print settings</summary>
-<label>Label size<select id="size"><option value="90">90 × 50 mm</option><option value="101.6">4 × 2 in</option></select></label>
-<label class="check"><input type="checkbox" id="price"> Include price on label</label></details>
-<details><summary>Customer catalogue</summary><p>Enter the final HTTPS address of your customer HTML file. Export and upload that file separately after changes. Test a scan before printing.</p>
-<label>Public catalogue URL<input type="url" placeholder="https://…/catalogue.html" id="url"></label><button onclick="setURL()">Save URL</button> <button onclick="publishFile()">Export HTML</button></details>
-<p class="dim" id="hint"></p></section></div>
-<dialog id="modal"></dialog><div id="paper"></div>
-<script src="qr.js"></script><script src="app.js?v=gold"></script></html>
+<!DOCTYPE html>
+
+<html lang="en-CA">
+
+<head>
+
+    <!-- ==========================================
+         GENERAL SETTINGS
+    ========================================== -->
+
+    <meta charset="utf-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+
+
+    <!-- PAGE TITLE -->
+
+    <title>Label Manager | The Ensuite</title>
+
+
+    <!-- STYLESHEET -->
+
+    <link
+        rel="stylesheet"
+        href="style.css?v=gold"
+    >
+
+</head>
+
+
+<body>
+
+    <!-- ==========================================
+         HEADER
+    ========================================== -->
+
+    <header>
+
+        <!-- THE ENSUITE LOGO -->
+
+        <img
+            class="brand"
+            src="TheEnsuiteLogo_WhiteOnBlack.jpg"
+            alt="The Ensuite Bath &amp; Kitchen Showroom"
+        >
+
+
+        <!-- INTERNAL WORKSPACE TEXT -->
+
+        <span class="dim">
+            Internal workspace
+        </span>
+
+
+        <!-- BACKUP BUTTON -->
+
+        <button onclick="backup()">
+            Backup
+        </button>
+
+
+        <!-- RESTORE BUTTON -->
+
+        <button onclick="by('file').click()">
+            Restore
+        </button>
+
+
+        <!-- HIDDEN BACKUP FILE INPUT -->
+
+        <input
+            type="file"
+            id="file"
+            hidden
+            accept=".json"
+        >
+
+    </header>
+
+
+    <!-- ==========================================
+         MAIN APPLICATION LAYOUT
+    ========================================== -->
+
+    <div class="layout">
+
+
+        <!-- ==========================================
+             LEFT SIDEBAR
+        ========================================== -->
+
+        <aside>
+
+            <!-- SIDEBAR TITLE -->
+
+            <small>SECTIONS</small>
+
+
+            <!-- DYNAMIC SECTION NAVIGATION -->
+
+            <nav id="nav"></nav>
+
+
+            <!-- CREATE NEW SECTION -->
+
+            <button
+                class="plain"
+                onclick="sectionForm()"
+            >
+                ＋ New section
+            </button>
+
+        </aside>
+
+
+        <!-- ==========================================
+             CENTRAL WORKSPACE
+        ========================================== -->
+
+        <main>
+
+
+            <!-- ==========================================
+                 MAIN TITLE AND NEW LABEL BUTTON
+            ========================================== -->
+
+            <div class="row">
+
+                <div>
+
+                    <!-- DIGITAL SHOWROOM SUBTITLE -->
+
+                    <small>Digital Showroom</small>
+
+
+                    <!-- MAIN TITLE -->
+
+                    <h1>Label Manager</h1>
+
+                </div>
+
+
+                <!-- CREATE NEW LABEL -->
+
+                <button
+                    class="dark"
+                    onclick="edit()"
+                >
+                    ＋ New label
+                </button>
+
+            </div>
+
+
+            <!-- ==========================================
+                 SEARCH BAR AND PRINT BUTTON
+            ========================================== -->
+
+            <div class="row filters">
+
+                <!-- SEARCH PRODUCTS -->
+
+                <input
+                    id="search"
+                    type="search"
+                    placeholder="Search brand, model or product"
+                    aria-label="Search labels"
+                >
+
+
+                <!-- PRINT LABELS -->
+
+                <button
+                    id="print"
+                    onclick="printSet()"
+                >
+                    Print labels
+                </button>
+
+            </div>
+
+
+            <!-- ==========================================
+                 PRODUCT SECTIONS AND LABEL LIST
+            ========================================== -->
+
+            <!-- Products and sections are generated by app.js -->
+
+            <div id="list"></div>
+
+
+            <!-- ==========================================
+                 STORAGE INFORMATION
+            ========================================== -->
+
+            <p
+                class="dim"
+                id="status"
+            >
+                Saved in this browser only.
+                Back up your work before switching devices.
+            </p>
+
+        </main>
+
+
+        <!-- ==========================================
+             RIGHT PREVIEW PANEL
+        ========================================== -->
+
+        <section id="side">
+
+
+            <!-- LABEL PREVIEW TITLE -->
+
+            <small>LABEL PREVIEW</small>
+
+
+            <!-- DYNAMIC LABEL PREVIEW -->
+
+            <div id="preview"></div>
+
+
+            <!-- ==========================================
+                 PRINT SETTINGS
+            ========================================== -->
+
+            <details open>
+
+                <summary>
+                    Print settings
+                </summary>
+
+
+                <!-- LABEL SIZE SELECTION -->
+
+                <label>
+
+                    Label size
+
+                    <select id="size">
+
+                        <option value="90">
+                            90 × 50 mm
+                        </option>
+
+                        <option value="101.6">
+                            4 × 2 in
+                        </option>
+
+                    </select>
+
+                </label>
+
+
+                <!-- INCLUDE PRICE ON LABEL -->
+
+                <label class="check">
+
+                    <input
+                        type="checkbox"
+                        id="price"
+                    >
+
+                    Include price on label
+
+                </label>
+
+            </details>
+
+
+            <!-- ==========================================
+                 CUSTOMER CATALOGUE
+            ========================================== -->
+
+            <details>
+
+                <summary>
+                    Customer catalogue
+                </summary>
+
+
+                <!-- CATALOGUE INSTRUCTIONS -->
+
+                <p>
+                    Enter the final HTTPS address of your customer
+                    HTML file. Export and upload that file separately
+                    after changes. Test a scan before printing.
+                </p>
+
+
+                <!-- PUBLIC CATALOGUE URL -->
+
+                <label>
+
+                    Public catalogue URL
+
+                    <input
+                        type="url"
+                        id="url"
+                        placeholder="https://…/catalogue.html"
+                    >
+
+                </label>
+
+
+                <!-- SAVE CATALOGUE URL -->
+
+                <button onclick="setURL()">
+                    Save URL
+                </button>
+
+
+                <!-- EXPORT CUSTOMER CATALOGUE -->
+
+                <button onclick="publishFile()">
+                    Export HTML
+                </button>
+
+            </details>
+
+
+            <!-- ==========================================
+                 QR CODE INFORMATION
+            ========================================== -->
+
+            <p
+                class="dim"
+                id="hint"
+            ></p>
+
+        </section>
+
+    </div>
+
+
+    <!-- ==========================================
+         MODAL WINDOWS
+    ========================================== -->
+
+    <!--
+        Used for:
+        - Creating sections
+        - Editing sections
+        - Creating labels
+        - Editing labels
+        - Customer preview
+    -->
+
+    <dialog id="modal"></dialog>
+
+
+    <!-- ==========================================
+         PRINTABLE LABEL AREA
+    ========================================== -->
+
+    <div id="paper"></div>
+
+
+    <!-- ==========================================
+         JAVASCRIPT FILES
+    ========================================== -->
+
+
+    <!-- QR CODE GENERATOR -->
+
+    <script src="qr.js"></script>
+
+
+    <!-- MAIN APPLICATION -->
+
+    <script src="app.js?v=gold"></script>
+
+
+</body>
+
+</html>
