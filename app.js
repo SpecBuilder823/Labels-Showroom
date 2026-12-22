@@ -1029,12 +1029,31 @@ function render() {
 
 }
 
-
 // PRINT SELECTION
 
 function printCount() {
 
-    const n = checked.size || shown.length;
+    const rows = checked.size
+
+        ? db.items.filter(
+            p => checked.has(p.id)
+        )
+
+        : shown;
+
+
+    // COUNT ALL PRINT COPIES
+
+    const n = rows.reduce(
+
+        (sum, p) => sum + copies(p),
+
+        0
+
+    );
+
+
+    // UPDATE PRINT BUTTON
 
     by('print').disabled = !n;
 
@@ -1245,10 +1264,22 @@ function printSet(one = false) {
 
     }
 
-    by('paper').innerHTML = rows
-        .map(card)
-        .join('');
+    // GENERATE ALL REQUIRED LABEL COPIES
 
+by('paper').innerHTML = rows
+
+    .map(
+
+        p => card(p).repeat(
+
+            one ? 1 : copies(p)
+
+        )
+
+    )
+
+    .join('');
+    
     for (const w of by('paper').children) {
 
         w.style.width = db.size + 'mm';
@@ -1423,6 +1454,470 @@ document.addEventListener('keydown', (event) => {
     }
 
 });
+
+// ==========================================
+// M3 EXCEL IMPORT
+// ==========================================
+
+async function readM3(file) {
+
+    const book = new ExcelJS.Workbook();
+
+    await book.xlsx.load(
+        await file.arrayBuffer()
+    );
+
+
+    // READ M3 WORKSHEET
+
+    const sheet = book.getWorksheet('Sheet0');
+
+    if (!sheet) {
+
+        throw Error('Sheet0 not found.');
+
+    }
+
+
+    // IDENTIFY COLUMN HEADERS
+
+    const headers = sheet
+        .getRow(1)
+        .values
+        .map(
+            x => String(x).trim().toLowerCase()
+        );
+
+
+    // REQUIRED M3 COLUMNS
+
+    const cols = [
+
+        'item no',
+        'name',
+        'net price'
+
+    ].map(
+
+        h => headers.indexOf(h)
+
+    );
+
+    if (cols.includes(-1)) {
+
+        throw Error(
+            'Required M3 columns were not found.'
+        );
+
+    }
+
+
+    // CREATE PRODUCT LIST
+
+    const products = new Map();
+
+
+    // READ PRODUCT ROWS
+
+    sheet.eachRow((row, n) => {
+
+        if (n === 1) return;
+
+        const [sku, name, price] = cols.map(
+
+            c => row.getCell(c).text.trim()
+
+        );
+
+        if (!sku && !name && !price) return;
+
+
+        // VALIDATE PRODUCT DATA
+
+        if (
+
+            !sku ||
+
+            !name ||
+
+            !/^\d+(\.\d+)?$/.test(price)
+
+        ) {
+
+            throw Error(
+                'Check row ' + n
+            );
+
+        }
+
+
+        // IDENTIFY DUPLICATE SKUS
+
+        const old = products.get(sku);
+
+        if (
+
+            old &&
+
+            (
+                old.name !== name ||
+                old.price !== price
+            )
+
+        ) {
+
+            throw Error(
+                'Conflicting data for SKU ' + sku
+            );
+
+        }
+
+
+        // SAVE PRODUCT AND PRINT QUANTITY
+
+        products.set(sku, {
+
+            sku,
+            name,
+            price,
+
+            count: (old?.count || 0) + 1
+
+        });
+
+    });
+
+
+    // CHECK EMPTY FILE
+
+    if (!products.size) {
+
+        throw Error(
+            'No products found.'
+        );
+
+    }
+
+    return [...products.values()];
+
+}
+
+
+// ==========================================
+// PRINT QUANTITY
+// ==========================================
+
+function copies(p) {
+
+    return (
+
+        Number.isSafeInteger(p.copies) &&
+
+        p.copies > 0
+
+    )
+
+        ? p.copies
+
+        : 1;
+
+}
+
+
+// ==========================================
+// IMPORT M3 PRODUCTS
+// ==========================================
+
+async function importM3(file) {
+
+    if (!file) return;
+
+    try {
+
+        const rows = await readM3(file);
+
+
+        // CALCULATE TOTAL LABELS
+
+        const total = rows.reduce(
+
+            (sum, r) => sum + r.count,
+
+            0
+
+        );
+
+
+        // IMPORT PREVIEW WINDOW
+
+        popup(
+
+            'Import M3 Quote',
+
+            `
+
+            <p>
+                ${esc(file.name)}
+            </p>
+
+            <p>
+                <strong>${rows.length}</strong> products
+                ·
+                <strong>${total}</strong> labels
+            </p>
+
+
+            <!-- SECTION SELECTION -->
+
+            <label>
+
+                Section
+
+                <input
+                    name="section"
+                    list="sectionsM3"
+                    required
+                    maxlength="48"
+                    placeholder="Select or create a section"
+                    value="${esc(sec(filter)?.name)}"
+                >
+
+            </label>
+
+
+            <!-- EXISTING SECTIONS -->
+
+            <datalist id="sectionsM3">
+
+                ${db.sections.map(
+
+                    s => `
+                        <option value="${esc(s.name)}">
+                        </option>
+                    `
+
+                ).join('')}
+
+            </datalist>
+
+
+            <!-- OPTIONAL BRAND -->
+
+            <label>
+
+                Brand for new labels (optional)
+
+                <input
+                    name="brand"
+                    maxlength="30"
+                    placeholder="Enter manufacturer"
+                >
+
+            </label>
+
+
+            <!-- IMPORT INFORMATION -->
+
+            <p>
+                Existing display SKUs in this section
+                will receive the new price and copy count.
+            </p>
+
+
+            <!-- PRODUCT PREVIEW -->
+
+            <div style="
+                max-height: 32vh;
+                overflow: auto;
+            ">
+
+                ${rows.map(r => `
+
+                    <p>
+
+                        <b>${esc(r.name)}</b>
+
+                        <br>
+
+                        SKU ${esc(r.sku)}
+
+                        · ${money(r.price)}
+
+                        · Qty: ${r.count}
+
+                    </p>
+
+                `).join('')}
+
+            </div>
+
+
+            <!-- IMPORT BUTTON -->
+
+            <button class="dark">
+                Import Labels
+            </button>
+
+            `,
+
+
+            // PROCESS IMPORT
+
+            form => {
+
+                const title = form
+                    .get('section')
+                    .trim();
+
+                if (!title) return false;
+
+                const brand = form
+                    .get('brand')
+                    .trim();
+
+
+                // FIND OR CREATE SECTION
+
+                const section = db.sections.find(
+
+                    s =>
+
+                        s.name.toLowerCase() ===
+                        title.toLowerCase()
+
+                ) || {
+
+                    id: uid(),
+
+                    name: title
+
+                };
+
+
+                // PROCESS EACH PRODUCT
+
+                for (const r of rows) {
+
+
+                    // FIND EXISTING DISPLAY SKU
+
+                    let p = db.items.find(
+
+                        x =>
+
+                            x.section === section.id &&
+
+                            x.variants[0].sku === r.sku
+
+                    );
+
+
+                    // CREATE NEW PRODUCT
+
+                    if (!p) {
+
+
+                        // EXTRACT MODEL NUMBER
+
+                        const [model, ...words] =
+
+                            r.name.split(/\s+/);
+
+
+                        // CREATE PRODUCT RECORD
+
+                        p = {
+
+                            id: uid(),
+
+                            section: section.id,
+
+                            brand,
+
+                            model,
+
+                            name: words.join(' ') || model,
+
+                            spec: '',
+
+                            guide: '',
+
+                            video: '',
+
+
+                            // DISPLAY VARIANT
+
+                            variants: [
+
+                                {
+
+                                    sku: r.sku,
+
+                                    finish: '',
+
+                                    eta: '',
+
+                                    image: ''
+
+                                }
+
+                            ]
+
+                        };
+
+                        db.items.push(p);
+
+                    }
+
+
+                    // UPDATE PRINT QUANTITY
+
+                    p.copies = r.count;
+
+
+                    // UPDATE SELLING PRICE
+
+                    p.variants[0].price = r.price;
+
+                }
+
+
+                // SAVE NEW SECTION
+
+                if (!sec(section.id)) {
+
+                    db.sections.push(section);
+
+                }
+
+
+                // SELECT IMPORTED SECTION
+
+                selected = db.items.find(
+
+                    p => p.section === section.id
+
+                )?.id;
+
+                choose(section.id);
+
+                save();
+
+            }
+
+        );
+
+    } catch (error) {
+
+        alert(
+
+            'Import failed: ' + error.message
+
+        );
+
+    }
+
+}
 
 // BACKUP DATA
 
