@@ -1362,6 +1362,68 @@ function download(name, data, type) {
 }
 
 
+// SETTINGS MENU
+
+function toggleSettings() {
+
+    const menu = by('settingsMenu');
+
+    const button = by('settingsButton');
+
+    menu.hidden = !menu.hidden;
+
+    button.setAttribute(
+        'aria-expanded',
+        String(!menu.hidden)
+    );
+
+}
+
+
+// CLOSE SETTINGS MENU
+
+function closeSettings() {
+
+    by('settingsMenu').hidden = true;
+
+    by('settingsButton').setAttribute(
+        'aria-expanded',
+        'false'
+    );
+
+}
+
+
+// CLOSE SETTINGS WHEN CLICKING OUTSIDE
+
+document.addEventListener('click', (event) => {
+
+    if (!event.target.closest('.settings-container')) {
+
+        closeSettings();
+
+    }
+
+});
+
+
+// CLOSE SETTINGS WITH ESCAPE KEY
+
+document.addEventListener('keydown', (event) => {
+
+    if (
+        event.key === 'Escape' &&
+        !by('settingsMenu').hidden
+    ) {
+
+        closeSettings();
+
+        by('settingsButton').focus();
+
+    }
+
+});
+
 // BACKUP DATA
 
 function backup() {
