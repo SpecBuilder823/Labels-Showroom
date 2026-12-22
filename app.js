@@ -293,39 +293,106 @@ function sectionForm(id) {
 
     );
 
+    // DELETE FROM THE EDIT WINDOW
 
-    // DELETE SECTION
-
-    window.removeSection = () => {
-
-        if (
-            db.items.some((p) => p.section === id)
-        ) {
-
-            return alert(
-                'Move or delete the labels in this section first.'
-            );
-
-        }
-
-        if (confirm('Delete this empty section?')) {
-
-            db.sections = db.sections.filter(
-                (v) => v.id !== id
-            );
-
-            filter = '';
-
-            modal.close();
-
-            save();
-
-        }
-
-    };
+    window.removeSection = () => deleteSection(id);
 
 }
 
+
+// ==========================================
+// DELETE SECTION AND ASSOCIATED LABELS
+// ==========================================
+
+function deleteSection(id) {
+
+    const section = sec(id);
+
+    if (!id || !section) return;
+
+
+    // COUNT PRODUCTS IN SELECTED SECTION
+
+    const count = db.items.filter(
+
+        p => p.section === id
+
+    ).length;
+
+
+    // CONFIRMATION MESSAGE
+
+    const message = count
+
+        ? `Delete "${section.name}" and all ${count} product records in it?`
+
+        : `Delete the empty section "${section.name}"?`;
+
+
+    // REQUEST CONFIRMATION
+
+    if (
+
+        !confirm(
+
+            message +
+
+            '\n\nThis cannot be undone.'
+
+        )
+
+    ) {
+
+        return;
+
+    }
+
+
+    // REMOVE PRODUCTS FROM SELECTED SECTION
+
+    db.items = db.items.filter(
+
+        p => p.section !== id
+
+    );
+
+
+    // REMOVE SECTION
+
+    db.sections = db.sections.filter(
+
+        s => s.id !== id
+
+    );
+
+
+    // CLOSE ACTIVE WINDOW
+
+    if (modal.open) {
+
+        modal.close();
+
+    }
+
+
+    // RESET WORKSPACE
+
+    filter = '';
+
+    selected = db.items[0]?.id;
+
+    checked.clear();
+
+    by('search').value = '';
+
+    by('paper').replaceChildren();
+
+
+    // SAVE CHANGES
+
+    save();
+
+}
 
 // PRODUCT MANAGEMENT
 // FINISHES AND VARIANTS
@@ -773,6 +840,38 @@ function render() {
 
         .join('');
 
+        // ==========================================
+    // DELETE SECTION BUTTON
+    // ==========================================
+
+    if (filter && sec(filter)) {
+
+        const btn = document.createElement('button');
+
+        btn.type = 'button';
+
+        btn.textContent = 'Delete section';
+
+
+        // BUTTON APPEARANCE
+
+        btn.style.color = '#E9A595';
+
+        btn.style.fontSize = '13px';
+
+
+        // DELETE SELECTED SECTION
+
+        btn.onclick = () => deleteSection(filter);
+
+
+        // POSITION BELOW ACTIVE SECTION
+
+        by('nav')
+            .querySelector('.active')
+            .after(btn);
+
+    }
 
     // SEARCH PRODUCTS
 
