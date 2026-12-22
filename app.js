@@ -2324,11 +2324,13 @@ function priceAlerts() {
 
     `).join('') + `
 
-        <button onclick="selectChanges()">
+        <button class="dark" onclick="printUpdated()">
+    Print updated labels
+</button>
 
-            Select changed labels
-
-        </button>
+<button onclick="selectChanges()">
+    Select changed labels
+</button>
 
         <button onclick="markPrinted()">
 
@@ -3588,6 +3590,200 @@ function withCatalogue(p) {
     // KEEP EXISTING BLANCO RECOGNITION
 
     return withBlanco(p);
+
+}
+
+// =====================================================
+// PRICE UPDATE MANAGER
+// =====================================================
+
+async function reviewPrices(file) {
+
+    if (!file) return;
+
+    const section = sec(filter);
+
+
+    // VALIDATE SELECTED SECTION
+
+    if (!section) {
+
+        return alert(
+            'Select a section first.'
+        );
+
+    }
+
+    try {
+
+        // READ M3 EXCEL FILE
+
+        const rows = await readM3(file);
+
+        const prices = new Map(
+            rows.map(r => [r.sku, r.price])
+        );
+
+        const changes = [];
+
+
+        // COMPARE EXISTING PRODUCTS
+
+        for (const p of db.items) {
+
+            if (p.section !== section.id) {
+                continue;
+            }
+
+            const { sku, price } = p.variants[0];
+
+            const next = prices.get(sku);
+
+
+            // IGNORE UNMATCHED PRODUCTS
+
+            if (
+                next == null ||
+                !String(price ?? '').trim()
+            ) {
+                continue;
+            }
+
+            const before = Number(price);
+            const after = Number(next);
+
+
+            // IGNORE UNCHANGED PRICES
+
+            if (
+                !Number.isFinite(before) ||
+                before === after
+            ) {
+                continue;
+            }
+
+
+            // CALCULATE PRICE VARIATION
+
+            const percent = before === 0
+
+                ? 'N/A'
+
+                : (
+                    (after - before) * 100 / before
+                ).toFixed(1) + '%';
+
+
+            // REGISTER PRICE CHANGE
+
+            changes.push({
+                p,
+                sku,
+                price,
+                next,
+                percent
+            });
+
+        }
+
+
+        // NO PRICE CHANGES
+
+        if (!changes.length) {
+
+            return alert(
+                'No price changes found for matching SKUs.'
+            );
+
+        }
+
+
+        // PRICE REVIEW WINDOW
+
+        popup(
+
+            'Review price changes',
+
+            `
+            <b>
+                ${esc(section.name)}
+                · ${changes.length} changes
+            </b>
+
+            ${changes.map(({
+                p,
+                sku,
+                price,
+                next,
+                percent
+            }) => `
+
+                <p>
+                    <b>${esc(p.model)}</b>
+                    · SKU ${esc(sku)}
+
+                    <br>
+
+                    ${money(price)}
+                    → ${money(next)}
+
+                    · ${percent}
+                    · Qty: ${copies(p)}
+                </p>
+
+            `).join('')}
+
+            <button class="dark">
+                Apply price changes
+            </button>
+
+            `,
+
+
+            // CONFIRM PRICE UPDATES
+
+            () => {
+
+                for (const { p, next } of changes) {
+
+                    updateM3Price(p, next);
+
+                }
+
+                choose(section.id);
+
+                save();
+
+            }
+
+        );
+
+    } catch (error) {
+
+        alert(error.message);
+
+    }
+
+}
+
+
+// =====================================================
+// PRINT UPDATED LABELS
+// =====================================================
+
+function printUpdated() {
+
+    if (
+        !shown.some(
+            p => p.previousPrice != null
+        )
+    ) {
+        return;
+    }
+
+    selectChanges();
+
+    printSet();
 
 }
 
