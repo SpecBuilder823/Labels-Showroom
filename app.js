@@ -355,6 +355,8 @@ function variant(v = {}) {
 
             '<div class="grid">' +
 
+        // CUSTOM FINISH COLOUR
+  
                 field(
                     'finish',
                     'Finish name',
@@ -362,7 +364,16 @@ function variant(v = {}) {
                     true,
                     32
                 ) +
+// CUSTOM FINISH COLOUR
 
+field(
+    'colour',
+    'Swatch HEX (optional)',
+    v.colour,
+    false,
+    7
+) +
+        
                 field(
                     'sku',
                     'Finish SKU',
@@ -605,7 +616,7 @@ function edit(id, section) {
                     .map((_, i) => {
 
                         const v = obj(
-                            'finish sku price eta image',
+                            'finish colour sku price eta image',
                             i
                         );
 
@@ -1008,9 +1019,7 @@ function render() {
 
     // CURRENT PRINT SETTINGS
 
-    by('size').value = db.size;
-
-    by('url').value = db.url;
+     by('url').value = db.url;
 
     by('price').checked = db.price;
 
@@ -1124,109 +1133,270 @@ function qr(id) {
 
 }
 
-
+// ==========================================
 // LABEL CONFIGURATION
+// ==========================================
+
+
+// FINISH COLOUR DATABASE
+
+const finishColours = {
+
+    'matte black': '#252525',
+    'black': '#181818',
+
+    'chrome': '#C5C9CB',
+    'polished chrome': '#D5D8DA',
+
+    'brushed nickel': '#AAA69E',
+    'polished nickel': '#C6BFB2',
+
+    'stainless steel': '#989D9E',
+    'brushed stainless steel': '#A6A8A5',
+
+    'satin gold': '#CAA45F',
+    'brushed gold': '#CBA664',
+    'brushed brass': '#C5A36B',
+    'polished brass': '#D6AF58',
+
+    'champagne bronze': '#BCA17B',
+    'brushed bronze': '#947451',
+    'oil rubbed bronze': '#45362F',
+
+    'gunmetal': '#555759',
+
+    'white': '#FFFFFF',
+    'soft white': '#F2EFE8',
+    'matte white': '#F6F6F4',
+
+    'anthracite': '#383838',
+    'cinder': '#66635F',
+    'truffle': '#A39889',
+    'cafe brown': '#59483B',
+    'coal black': '#202020',
+    'volcano grey': '#85827E',
+    'concrete grey': '#A9A8A4'
+
+};
+
+
+// ==========================================
 // PRINTED LABEL LAYOUT
+// ==========================================
 
 function card(p) {
 
+    // DISPLAY PRODUCT VARIANT
+
     const v = p.variants[0];
 
-    return (
 
-        `<div class="wrap">` +
+    // IDENTIFY AVAILABLE FINISHES
 
-            `<div class="card" style="aspect-ratio:${
-                db.size === '90' ? 1.8 : 2
-            }">` +
+    const finishes = new Map();
 
-                `<div class="${
+    for (const x of p.variants) {
 
-                    p.brand.length +
-                    p.name.length +
-                    p.model.length +
+        const name = x.finish
+            .trim()
+            .toLowerCase();
 
-                    (db.price
-                        ? v.finish.length + 15
-                        : 0) > 107
+        if (!name) continue;
 
-                        ? 'extra'
 
-                        : p.name.length > 35 ||
-                          p.model.length > 20 ||
-                          db.price
+        // CUSTOM OR AUTOMATIC COLOUR
 
-                            ? 'long'
+        const colour =
+
+            /^#[0-9a-f]{6}$/i.test(x.colour)
+
+                ? x.colour
+
+                : finishColours[name];
+
+        finishes.set(name, colour);
+
+    }
+
+
+    // COUNT UNIQUE FINISHES
+
+    const n = finishes.size;
+
+
+    // FINISH OR COLOUR DESCRIPTION
+
+    const finishType =
+
+        /sink|precis/i.test(p.name)
+
+            ? 'colours'
+
+            : 'finishes';
+
+
+    // GENERATE COLOUR SWATCHES
+
+    const dots = n > 1
+
+        ? [...finishes]
+
+            .slice(0, 10)
+
+            .map(([name, colour]) => `
+
+                <i
+                    title="${esc(name)}"
+                    style="background:${colour || 'none'}"
+                >
+                    ${colour ? '' : '?'}
+                </i>
+
+            `)
+
+            .join('')
+
+        : '';
+
+
+    // GENERATE LABEL
+
+    return `
+
+        <div class="wrap">
+
+            <div class="card">
+
+
+                <!-- LEFT PRODUCT INFORMATION -->
+
+                <div class="info">
+
+
+                    <!-- EMCO SKU -->
+
+                    <span class="sku">
+
+                        ${v.sku ? 'SKU ' + esc(v.sku) : ''}
+
+                    </span>
+
+
+                    <!-- MODEL NUMBER -->
+
+                    <strong>
+
+                        ${esc(p.model)}
+
+                    </strong>
+
+
+                    <!-- PRODUCT DESCRIPTION -->
+
+                    <span class="desc">
+
+                        ${esc(
+
+                            [p.name, v.finish]
+
+                                .filter(Boolean)
+
+                                .join(' · ')
+
+                        )}
+
+                    </span>
+
+
+                    <!-- AVAILABLE COLOURS -->
+
+                    ${
+
+                        dots
+
+                            ? `
+
+                                <div class="dots">
+
+                                    ${dots}
+
+                                    ${
+                                        n > 10
+                                            ? '+' + (n - 10)
+                                            : ''
+                                    }
+
+                                </div>
+
+                            `
 
                             : ''
 
-                }">` +
+                    }
 
 
-                    // SHOWROOM NAME
+                    <!-- SELLING PRICE -->
 
-                    `<strong>The Ensuite</strong>` +
-
-
-                    // PRODUCT BRAND
-
-                    `${esc(p.brand)}` +
-
-
-                    // PRODUCT NAME
-
-                    `<b>${esc(p.name)}</b>` +
-
-
-                    // MODEL NUMBER
-
-                    `${esc(p.model)}` +
-
-
-                    // OPTIONAL PRODUCT PRICE
-
-                    `${
+                    ${
 
                         db.price && v.price !== ''
 
-                            ? '<b>' +
-                              esc(v.finish) +
-                              ' · ' +
-                              money(v.price) +
-                              '</b>'
+                            ? `
+
+                                <b>
+
+                                    ${money(v.price)}
+
+                                </b>
+
+                            `
 
                             : ''
 
-                    }` +
+                    }
+
+                </div>
 
 
-                    // QR CODE DESCRIPTION
+                <!-- RIGHT QR CODE AREA -->
 
-                    `<em>${
-
-                        db.url
-
-                            ? 'Scan for product details'
-
-                            : 'TEST · Local preview'
-
-                    }</em>` +
-
-                `</div>` +
+                <div class="code">
 
 
-                // PRODUCT QR CODE
+                    <!-- PRODUCT QR CODE -->
 
-                `${qr(p.id)}` +
+                    ${qr(p.id)}
 
-            `</div>` +
 
-        `</div>`
+                    <!-- AVAILABLE FINISH COUNT -->
 
-    );
+                    ${
+
+                        n > 1
+
+                            ? `
+
+                                <span>
+
+                                    ${n} ${finishType}
+
+                                </span>
+
+                            `
+
+                            : ''
+
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    `;
 
 }
-
 
 // PRINT SETTINGS
 
@@ -1264,46 +1434,66 @@ function printSet(one = false) {
 
     }
 
-    // GENERATE ALL REQUIRED LABEL COPIES
+       // GENERATE ALL REQUIRED LABEL COPIES
 
-by('paper').innerHTML = rows
+    const labels = rows.flatMap(
 
-    .map(
-
-        p => card(p).repeat(
+        p => Array(
 
             one ? 1 : copies(p)
 
-        )
+        ).fill(card(p))
 
-    )
+    );
 
-    .join('');
-    
-    for (const w of by('paper').children) {
 
-        w.style.width = db.size + 'mm';
+    // PREPARE PRINT AREA
 
-        w.style.height =
-            (db.size === '90' ? 50 : 50.8) + 'mm';
+    const paper = by('paper');
+
+    paper.replaceChildren();
+
+
+    // CREATE AVERY 6498 SHEETS
+
+    const labelsPerSheet = 30;
+
+    for (
+
+        let i = 0;
+
+        i < labels.length;
+
+        i += labelsPerSheet
+
+    ) {
+
+        const sheet = document.createElement('div');
+
+        sheet.className = 'avery-sheet';
+
+
+        // ADD 30 LABELS PER PAGE
+
+        sheet.innerHTML = labels
+
+            .slice(i, i + labelsPerSheet)
+
+            .join('');
+
+
+        // ADD SHEET TO PRINT AREA
+
+        paper.append(sheet);
 
     }
+
+
+    // OPEN PRINT WINDOW
 
     window.print();
 
 }
-
-
-// LABEL SIZE SELECTION
-
-by('size').onchange = (e) => {
-
-    db.size = e.target.value;
-
-    save();
-
-};
-
 
 // SHOW OR HIDE PRICE
 
