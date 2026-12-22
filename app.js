@@ -880,7 +880,7 @@ function render() {
         .toLowerCase()
         .trim();
 
-    shown = db.items.map(withBlanco).filter(
+    shown = db.items.map(withCatalogue).filter(
 
         (p) =>
 
@@ -1316,7 +1316,7 @@ function card(p) {
 
         // AUTOMATIC PRODUCT IDENTIFICATION
 
-    p = withBlanco(p);
+    p = withCatalogue(p);
 
     // DISPLAY PRODUCT VARIANT
 
@@ -2942,7 +2942,7 @@ function page(products, id = '') {
 
         ')(' +
 
-            JSON.stringify(products.map(withBlanco))
+            JSON.stringify(products.map(withCatalogue))
                 .replace(/</g, '\\u003c') +
 
             ',' +
@@ -3352,6 +3352,242 @@ function withBlanco(p) {
         variants
 
     };
+
+}
+
+// =====================================================
+// MANUFACTURER PRODUCT CATALOGUE
+// =====================================================
+
+
+// KOHLER FINISHES
+
+const kohlerFinishes = {
+    CP: 'Polished Chrome',
+    SN: 'Vibrant Polished Nickel',
+    AF: 'Vibrant French Gold',
+    BN: 'Vibrant Brushed Nickel',
+    BV: 'Vibrant Brushed Bronze',
+    BL: 'Matte Black',
+    '2MB': 'Vibrant Brushed Moderne Brass'
+};
+
+
+// RIOBEL EQUINOX FINISHES
+
+const equinoxFinishes = {
+    C: 'Chrome',
+    BN: 'Brushed Nickel',
+    BK: 'Black',
+    US4: 'Satin Brass'
+};
+
+
+// =====================================================
+// PRODUCT FAMILIES
+// =====================================================
+
+const families = [
+
+    // RIOBEL
+
+    [
+        'Riobel',
+        'TRU360KN',
+        'Riu 360° Wall Trim',
+        {
+            C: 'Chrome',
+            BN: 'Brushed Nickel',
+            BK: 'Black',
+            BG: 'Brushed Gold',
+            PN: 'Polished Nickel'
+        }
+    ],
+
+    [
+        'Riobel',
+        'TPX360L',
+        'Paradox 360° Wall Trim',
+        {
+            C: 'Chrome',
+            BK: 'Black',
+            BG: 'Brushed Gold'
+        }
+    ],
+
+    [
+        'Riobel',
+        'TEQ360',
+        'Equinox 360° Wall Trim',
+        equinoxFinishes
+    ],
+
+    [
+        'Riobel',
+        'EQL01',
+        'Equinox Tall Faucet',
+        equinoxFinishes
+    ],
+
+
+    // KOHLER
+
+    [
+        'Kohler',
+        'K-77958-4A-',
+        'Components Faucet',
+        {
+            ...kohlerFinishes,
+            TT: 'Vibrant Titanium'
+        }
+    ],
+
+    [
+        'Kohler',
+        'K-72762-9M-',
+        'Artifacts Faucet',
+        kohlerFinishes
+    ],
+
+
+    // DELTA
+
+    [
+        'Delta',
+        '9113-',
+        'Essa Pull-Down Faucet',
+        {
+            DST: 'Chrome',
+            'BL-DST': 'Matte Black',
+            'AR-DST': 'Arctic Stainless',
+            'CZ-DST': 'Champagne Bronze',
+            'RB-DST': 'Venetian Bronze'
+        }
+    ]
+
+];
+
+
+// =====================================================
+// ADDITIONAL FINISH COLOURS
+// =====================================================
+
+Object.assign(finishColours, {
+
+    'satin brass': '#C5A36B',
+    'vibrant polished nickel': '#C6BFB2',
+    'vibrant french gold': '#D8B66C',
+    'vibrant brushed nickel': '#AAA69E',
+    'vibrant brushed bronze': '#947451',
+    'vibrant brushed moderne brass': '#C4A16B',
+    'vibrant titanium': '#68686B',
+    'arctic stainless': '#ADB4B7',
+    'venetian bronze': '#503B30'
+
+});
+
+
+// =====================================================
+// AUTOMATIC PRODUCT RECOGNITION
+// =====================================================
+
+function withCatalogue(p) {
+
+    const model = p.model
+        .trim()
+        .toUpperCase()
+        .replace(/^K(?=\d)/, 'K-');
+
+    const brand = p.brand.trim().toLowerCase();
+
+
+    // SEARCH PRODUCT FAMILIES
+
+    for (const [maker, base, optionsName, finishes] of families) {
+
+        if (brand && brand !== maker.toLowerCase()) {
+            continue;
+        }
+
+        if (!model.startsWith(base)) {
+            continue;
+        }
+
+        const suffix = model.slice(base.length);
+
+        if (!Object.hasOwn(finishes, suffix)) {
+            continue;
+        }
+
+
+        // PRESERVE ORIGINAL M3 INFORMATION
+
+        const variants = p.variants.map(
+            v => ({ ...v })
+        );
+
+        const first = variants[0];
+
+        const clean = s => s
+            .trim()
+            .toLowerCase()
+            .replace(/^vibrant /, '');
+
+
+        // VALIDATE EXISTING FINISH
+
+        if (
+            first.finish &&
+            clean(first.finish) !== clean(finishes[suffix])
+        ) {
+            return p;
+        }
+
+        first.finish ||= finishes[suffix];
+
+
+        // ADD AVAILABLE FINISHES
+
+        for (const [code, finish] of Object.entries(finishes)) {
+
+            let v = variants.find(
+                x => clean(x.finish) === clean(finish)
+            );
+
+            if (!v) {
+
+                v = {
+                    finish,
+                    sku: '',
+                    price: '',
+                    eta: '',
+                    image: ''
+                };
+
+                variants.push(v);
+
+            }
+
+            v.model = base + code;
+
+        }
+
+
+        // RETURN ENRICHED PRODUCT
+
+        return {
+            ...p,
+            brand: maker,
+            name: optionsName,
+            variants
+        };
+
+    }
+
+
+    // KEEP EXISTING BLANCO RECOGNITION
+
+    return withBlanco(p);
 
 }
 
