@@ -900,14 +900,7 @@ function render() {
                                                     : ''
                                             }` +
 
-                                            ` onchange="this.checked?` +
-
-                                            `checked.add('${p.id}'):` +
-
-                                            `checked.delete('${p.id}');` +
-
-                                            `printCount()">` +
-
+                                            ` onchange="toggleLabel('${p.id}', this.checked)">` +
 
                                             // PRODUCT SELECTION
 
@@ -1039,6 +1032,25 @@ function render() {
 }
 
 // PRINT SELECTION
+// ==========================================
+// INDIVIDUAL LABEL SELECTION
+// ==========================================
+
+function toggleLabel(id, on) {
+
+    if (on) {
+
+        checked.add(id);
+
+    } else {
+
+        checked.delete(id);
+
+    }
+
+    printCount();
+
+}
 
 function printCount() {
 
