@@ -781,7 +781,7 @@ function render() {
         .toLowerCase()
         .trim();
 
-    shown = db.items.filter(
+    shown = db.items.map(withBlanco).filter(
 
         (p) =>
 
@@ -1027,7 +1027,14 @@ function render() {
 
         : 'Test QR only. Local changes are visible in this browser only. Set a catalogue URL before printing for customers.';
 
-    printCount();
+    // CHECK FOR PRICE UPDATES
+
+priceAlerts();
+
+
+// UPDATE PRINT COUNTER
+
+printCount();
 
 }
 
@@ -1154,6 +1161,16 @@ function qr(id) {
 
 const finishColours = {
 
+        // BLANCO FINISHES
+
+    'satin dark steel': '#55585A',
+
+    'satin platinum': '#B8B5AE',
+
+    'café': '#59483B',
+
+    'volcano gray': '#85827E',
+
     'matte black': '#252525',
     'black': '#181818',
 
@@ -1197,6 +1214,10 @@ const finishColours = {
 // ==========================================
 
 function card(p) {
+
+        // AUTOMATIC PRODUCT IDENTIFICATION
+
+    p = withBlanco(p);
 
     // DISPLAY PRODUCT VARIANT
 
@@ -2079,7 +2100,7 @@ async function importM3(file) {
 
                     // UPDATE SELLING PRICE
 
-                    p.variants[0].price = r.price;
+                    updateM3Price(p, r.price);
 
                 }
 
@@ -2118,6 +2139,200 @@ async function importM3(file) {
         );
 
     }
+
+}
+
+// ==========================================
+// AUTOMATIC PRICE CHANGE DETECTION
+// ==========================================
+
+function updateM3Price(p, price) {
+
+    const v = p.variants[0];
+
+
+    // COMPARE EXISTING AND NEW PRICES
+
+    if (
+
+        v.price != null &&
+
+        v.price !== '' &&
+
+        Number(v.price) !== Number(price)
+
+    ) {
+
+        // KEEP ORIGINAL PRICE UNTIL REPRINTED
+
+        p.previousPrice ??= v.price;
+
+    }
+
+
+    // UPDATE CURRENT SELLING PRICE
+
+    v.price = price;
+
+
+    // REMOVE ALERT IF PRICE RETURNS TO ORIGINAL
+
+    if (
+
+        Number(p.previousPrice) === Number(price)
+
+    ) {
+
+        delete p.previousPrice;
+
+    }
+
+}
+
+
+// ==========================================
+// DISPLAY PRICE CHANGE NOTIFICATIONS
+// ==========================================
+
+function priceAlerts() {
+
+    const pending = shown.filter(
+
+        p => p.previousPrice != null
+
+    );
+
+    const box = by('changes');
+
+    box.hidden = !pending.length;
+
+
+    // DISPLAY UPDATED PRODUCTS
+
+    box.innerHTML = pending.map(p => `
+
+        <p>
+
+            <b>${esc(p.model)}</b>
+
+            · ${money(p.previousPrice)}
+
+            → ${money(p.variants[0].price)}
+
+            · × ${copies(p)}
+
+        </p>
+
+    `).join('') + `
+
+        <button onclick="selectChanges()">
+
+            Select changed labels
+
+        </button>
+
+        <button onclick="markPrinted()">
+
+            Mark selected as printed
+
+        </button>
+
+    `;
+
+}
+
+
+// ==========================================
+// SELECT PRODUCTS WITH PRICE CHANGES
+// ==========================================
+
+function selectChanges() {
+
+    checked = new Set(
+
+        shown
+
+            .filter(
+
+                p => p.previousPrice != null
+
+            )
+
+            .map(
+
+                p => p.id
+
+            )
+
+    );
+
+    render();
+
+}
+
+
+// ==========================================
+// CONFIRM LABEL REPLACEMENT
+// ==========================================
+
+function markPrinted() {
+
+    const rows = db.items.filter(
+
+        p =>
+
+            checked.has(p.id) &&
+
+            p.previousPrice != null
+
+    );
+
+
+    // VALIDATE SELECTION
+
+    if (!rows.length) {
+
+        return alert(
+
+            'Select changed labels first.'
+
+        );
+
+    }
+
+
+    // CONFIRM PRINTING
+
+    if (
+
+        !confirm(
+
+            'Have you printed all copies for these ' +
+
+            rows.length +
+
+            ' products?'
+
+        )
+
+    ) {
+
+        return;
+
+    }
+
+
+    // CLEAR COMPLETED NOTIFICATIONS
+
+    for (const p of rows) {
+
+        delete p.previousPrice;
+
+    }
+
+    checked.clear();
+
+    save();
 
 }
 
@@ -2400,7 +2615,7 @@ function viewer(products, first) {
             image.alt = v.finish;
 
             sku.textContent =
-                'Model ' + (v.sku || p.model);
+                'Model ' + (v.model || v.sku || p.model);
 
             price.textContent =
 
@@ -2628,7 +2843,7 @@ function page(products, id = '') {
 
         ')(' +
 
-            JSON.stringify(products)
+            JSON.stringify(products.map(withBlanco))
                 .replace(/</g, '\\u003c') +
 
             ',' +
@@ -2842,6 +3057,204 @@ function start() {
 
 }
 
+// ==========================================
+// MANUFACTURER PRODUCT DATABASE
+// ==========================================
+
+
+// BLANCO PRODUCT CATALOGUE
+
+const blanco = [
+
+    {
+
+        name: 'EMPRESSA High Arc',
+
+        finishes: {
+
+            442980: 'Satin Gold',
+
+            443262: 'Satin Dark Steel',
+
+            443245: 'Satin Platinum',
+
+            443023: 'Matte Black'
+
+        }
+
+    },
+
+    {
+
+        name: 'PRECIS U Bar',
+
+        finishes: {
+
+            400827: 'Anthracite',
+
+            400882: 'Café',
+
+            401180: 'Truffle',
+
+            401416: 'Cinder',
+
+            401703: 'White',
+
+            402657: 'Coal Black',
+
+            402881: 'Soft White',
+
+            402926: 'Volcano Gray'
+
+        }
+
+    }
+
+];
+
+
+// ==========================================
+// AUTOMATIC BLANCO PRODUCT IDENTIFICATION
+// ==========================================
+
+function withBlanco(p) {
+
+    const model = p.model.trim();
+
+
+    // SEARCH MANUFACTURER DATABASE
+
+    const family = blanco.find(
+
+        f => Object.hasOwn(
+
+            f.finishes,
+
+            model
+
+        )
+
+    );
+
+
+    // VALIDATE PRODUCT MATCH
+
+    if (
+
+        !family ||
+
+        (
+
+            p.brand.trim() &&
+
+            p.brand.trim().toUpperCase() !== 'BLANCO'
+
+        )
+
+    ) {
+
+        return p;
+
+    }
+
+
+    // IDENTIFY DISPLAY FINISH
+
+    const display = family.finishes[model];
+
+    const keyOf = s =>
+
+        s.trim().toLowerCase();
+
+
+    // PRESERVE EXISTING PRODUCT INFORMATION
+
+    const variants = p.variants.map(
+
+        v => ({ ...v })
+
+    );
+
+
+    // PREVENT CONFLICTING FINISHES
+
+    if (
+
+        variants[0].finish &&
+
+        keyOf(variants[0].finish) !== keyOf(display)
+
+    ) {
+
+        return p;
+
+    }
+
+    variants[0].finish = display;
+
+
+    // ADD AVAILABLE FINISHES
+
+    for (
+
+        const [number, finish]
+
+        of Object.entries(family.finishes)
+
+    ) {
+
+        let v = variants.find(
+
+            x => keyOf(x.finish) === keyOf(finish)
+
+        );
+
+
+        // CREATE MISSING FINISH
+
+        if (!v) {
+
+            v = {
+
+                finish,
+
+                sku: '',
+
+                price: '',
+
+                eta: '',
+
+                image: ''
+
+            };
+
+            variants.push(v);
+
+        }
+
+
+        // SAVE MANUFACTURER MODEL NUMBER
+
+        v.model = number;
+
+    }
+
+
+    // RETURN ENRICHED PRODUCT
+
+    return {
+
+        ...p,
+
+        brand: 'BLANCO',
+
+        name: family.name,
+
+        variants
+
+    };
+
+}
 
 // INITIALIZE APPLICATION
 
