@@ -129,6 +129,19 @@
     Import Excel
 </button>
 
+<!-- UPDATE M3 PRICES -->
+
+<button onclick="closeSettings(); by('priceFile').click()">
+    Update Prices
+</button>
+
+<input
+    type="file"
+    id="priceFile"
+    accept=".xlsx"
+    hidden
+    onchange="reviewPrices(this.files[0]); this.value = ''"
+>
 
 <!-- HIDDEN EXCEL INPUT -->
 
