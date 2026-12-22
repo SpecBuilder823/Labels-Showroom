@@ -675,7 +675,9 @@ main > .row:first-child button:hover {
 
 /* ==========================================
    PHYSICAL LABEL DESIGN
+   AVERY 6498
 ========================================== */
+
 
 /* LABEL WRAPPER */
 
@@ -688,85 +690,154 @@ main > .row:first-child button:hover {
 /* LABEL CONTAINER */
 
 .card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
 
-    width: 100%;
-    min-height: 0;
+    grid-template-columns: 65% 35%;
+
+    align-items: center;
+
+    aspect-ratio: 2.625;
+
+    padding: 2.5% 2% 2.5% 4%;
 
     background: white;
-    border: 1.5px solid #ae8a52;
-    color: #111111;
+    color: #121212;
 
-    padding: 4%;
-    aspect-ratio: 1.8;
-
-    font-size: 4.2cqw;
-    line-height: 1.25;
+    font: 4cqw/1.1 Arial, sans-serif;
 
     overflow: hidden;
 }
 
 
-/* LABEL TEXT AREA */
+/* PRODUCT INFORMATION AND QR AREA */
 
-.card > div {
-    width: 62%;
-    line-height: 1.16;
+.card .info,
+.card .code {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+
+    justify-content: center;
+}
+
+
+/* PRODUCT INFORMATION SPACING */
+
+.card .info {
+    gap: 0.5cqw;
+}
+
+
+/* EMCO SKU */
+
+.card .sku {
+    color: #896623;
+
+    font-weight: 700;
+
+    letter-spacing: 0.12cqw;
+}
+
+
+/* MODEL NUMBER */
+
+.card .info strong {
+    font-size: 5cqw;
+    font-weight: 700;
+    color: #121212;
+}
+
+
+/* SELLING PRICE */
+
+.card .info b {
+    font-size: 7cqw;
+    font-weight: 700;
+    color: #111111;
+}
+
+
+/* TEXT OVERFLOW PROTECTION */
+
+.card .info > span,
+.card .info strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+
+/* PRODUCT DESCRIPTION */
+
+.card .info .desc {
+    font-size: 3.8cqw;
+
+    white-space: normal;
+
+    display: -webkit-box;
+
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+
     overflow-wrap: anywhere;
 }
 
 
-/* THE ENSUITE NAME */
+/* ==========================================
+   FINISH COLOUR SWATCHES
+========================================== */
 
-.card strong {
-    display: block;
+/* COLOUR CONTAINER */
 
-    font: 1.55em Georgia;
-    letter-spacing: -0.04em;
+.card .dots {
+    display: flex;
+    align-items: center;
 
-    margin-bottom: 0.45em;
+    gap: 1.25cqw;
+
+    font-size: 3cqw;
 }
 
 
-/* PRODUCT NAME AND PRICE */
+/* INDIVIDUAL COLOUR CIRCLES */
 
-.card b {
-    display: block;
-    margin: 0.15em 0;
+.card .dots i {
+    width: 3.5cqw;
+    height: 3.5cqw;
+
+    border: 0.25cqw solid #999;
+    border-radius: 50%;
+
+    text-align: center;
+    font-style: normal;
+}
+
+
+/* ==========================================
+   QR CODE DESIGN
+========================================== */
+
+/* QR CODE CONTAINER */
+
+.card .code {
+    align-items: center;
+
+    font-size: 3.5cqw;
+    font-weight: bold;
+
+    color: #111111;
 }
 
 
 /* QR CODE SIZE */
 
-.card svg {
-    width: 38%;
+.card .code svg {
+    width: 29cqw;
+    height: 29cqw;
+
+    fill: black;
 }
-
-
-/* SCAN INSTRUCTIONS */
-
-.card em {
-    display: block;
-    font: normal 0.78em Arial;
-    margin-top: 0.6em;
-}
-
-
-/* AUTOMATIC FONT SIZE FOR LONG TEXT */
-
-.card:has(.long) {
-    font-size: 3.3cqw;
-}
-
-
-/* AUTOMATIC FONT SIZE FOR EXTRA LONG TEXT */
-
-.card:has(.extra) {
-    font-size: 2.8cqw;
-}
-
 
 /* ==========================================
    PRINT SETTINGS AND CONTROLS
@@ -1089,21 +1160,25 @@ iframe {
 
 /* ==========================================
    PRINT CONFIGURATION
+   AVERY 6498 IDENTIFICATION LABELS
 ========================================== */
 
 @media print {
 
-    /* PAPER SIZE AND MARGINS */
+
+    /* LETTER PAPER CONFIGURATION */
 
     @page {
         size: letter portrait;
-        margin: 6mm;
+        margin: 0;
     }
 
 
-    /* PRINT BACKGROUND */
+    /* REMOVE BROWSER SPACING */
 
     body {
+        margin: 0;
+        padding: 0;
         background: white;
     }
 
@@ -1115,28 +1190,63 @@ iframe {
     }
 
 
-    /* SHOW PRINTABLE LABELS */
+    /* SHOW PRINT AREA */
 
     #paper {
         display: block;
     }
 
 
-    /* PRINTED LABEL POSITIONING */
+    /* ======================================
+       AVERY 6498 SHEET
+    ====================================== */
 
-    #paper .wrap {
-        display: inline-block;
-        vertical-align: top;
-        margin: 0;
+    .avery-sheet {
+
+        display: grid;
+
+        grid-template-columns:
+            repeat(3, 2.625in);
+
+        grid-template-rows:
+            repeat(10, 1in);
+
+        column-gap: 0.125in;
+        row-gap: 0;
+
+        padding:
+            0.5in
+            0.1875in
+            0;
+
         break-inside: avoid;
+
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+
     }
 
 
-    /* PRESERVE LABEL COLOURS */
+    /* START EACH SHEET ON A NEW PAGE */
 
-    .card {
-        height: 100%;
-        print-color-adjust: exact;
+    .avery-sheet + .avery-sheet {
+        break-before: page;
+    }
+
+
+    /* EXACT LABEL DIMENSIONS */
+
+    #paper .wrap,
+    #paper .card {
+
+        width: 2.625in;
+        height: 1in;
+
+        margin: 0;
+
+        border: none;
+        box-shadow: none;
+
     }
 
 }
