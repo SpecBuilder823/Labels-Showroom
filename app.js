@@ -425,12 +425,12 @@ function variant(v = {}) {
         // CUSTOM FINISH COLOUR
   
                 field(
-                    'finish',
-                    'Finish name',
-                    v.finish,
-                    true,
-                    32
-                ) +
+    'finish',
+    'Finish name (auto-detect if empty)',
+    v.finish,
+    false,
+    32
+) +
 // CUSTOM FINISH COLOUR
 
 field(
