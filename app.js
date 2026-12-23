@@ -114,6 +114,23 @@ let checked = new Set();
 
 let shown = [];
 
+// ==========================================
+// COLLAPSIBLE SECTIONS
+// ==========================================
+
+const sectionState = new Map();
+
+function toggleSection(id) {
+
+    const isOpen =
+        sectionState.get(id) ?? Boolean(filter);
+
+    sectionState.set(id, !isOpen);
+
+    render();
+
+}
+
 const modal = by('modal');
 
 const item = (id) =>
@@ -793,6 +810,10 @@ function choose(id) {
 
     checked.clear();
 
+    // RESET SECTION VISIBILITY
+
+    sectionState.clear();
+
     render();
 
 }
@@ -937,13 +958,68 @@ function render() {
 
                 }
 
+                // SECTION VISIBILITY
+
+const expanded =
+    Boolean(q) ||
+    (
+        sectionState.get(s.id) ??
+        Boolean(filter)
+    );
+
                 return (
 
                     `<div class="group">` +
 
                         `<div class="row">` +
 
-                            `<b>${esc(s.name)} · ${rows.length}</b>` +
+                            `<button
+    type="button"
+    class="plain"
+    aria-expanded="${expanded}"
+    ${q ? 'disabled' : ''}
+    onclick="toggleSection('${s.id}')"
+    style="
+        display:flex;
+        align-items:center;
+        gap:12px;
+        flex:1;
+        min-width:0;
+        text-align:left;
+        background:transparent;
+        border:none;
+        padding:8px 0;
+        opacity:1;
+    "
+>
+    <span style="
+        color:#b18b49;
+        font-size:18px;
+        width:14px;
+        flex-shrink:0;
+    ">
+        ${expanded ? '▾' : '▸'}
+    </span>
+
+    <b style="
+        color:#171717;
+        font-size:15px;
+    ">
+        ${esc(s.name)}
+    </b>
+
+    <span style="
+        background:#eee9df;
+        color:#80632d;
+        padding:4px 9px;
+        border-radius:20px;
+        font-size:12px;
+        font-weight:600;
+    ">
+        ${rows.length}
+    </span>
+
+</button>` +
 
                             `<div style="display:flex">` +
 
@@ -968,13 +1044,13 @@ function render() {
                         `</div>` +
 
 
-                        // PRODUCT ROWS
+                       // PRODUCT ROWS
 
-                        (
+(
+    !expanded ? '' :
 
-                            rows
-
-                                .map(
+    rows
+        .map(
 
                                     (p) =>
 
