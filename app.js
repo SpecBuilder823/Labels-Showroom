@@ -1304,6 +1304,23 @@ const finishColours = {
     'coal black': '#202020',
     'volcano grey': '#85827E',
     'concrete grey': '#A9A8A4'
+        // BLANCO METALLIC FINISHES
+
+    'pvd steel': '#999E9F',
+
+    // BLANCO DUAL FINISHES
+
+    'pvd steel/white':
+        'linear-gradient(135deg, #999E9F 50%, #FFFFFF 50%)',
+
+    'pvd steel/coal black':
+        'linear-gradient(135deg, #999E9F 50%, #202020 50%)',
+
+    'chrome/white':
+        'linear-gradient(135deg, #C5C9CB 50%, #FFFFFF 50%)',
+
+    'chrome/coal black':
+        'linear-gradient(135deg, #C5C9CB 50%, #202020 50%)',
 
 };
 
