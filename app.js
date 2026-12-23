@@ -2698,12 +2698,64 @@ function viewer(products, first) {
 
         const eta = add('p', '');
 
+        // OFFICIAL MANUFACTURER WEBSITE
+
+const link = add(
+    'a',
+    'View on BLANCO Canada ↗'
+);
+
+link.target = '_blank';
+
+link.rel = 'noopener noreferrer';
+
+link.style.cssText = `
+    display: block;
+    background: #151515;
+    color: #dfbd7c;
+    padding: 16px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 22px 0;
+`;
+
+link.hidden = true;
+
+link.style.display = 'none';
+
 
         // SELECT PRODUCT FINISH
 
         function pick(i) {
 
             const v = p.variants[i];
+
+            // UPDATE MANUFACTURER PRODUCT LINK
+
+if (
+    v.productUrl?.startsWith(
+        'https://www.blanco.com/can-en/faucets/'
+    )
+) {
+
+    link.href = v.productUrl;
+
+    link.hidden = false;
+
+    link.style.display = 'block';
+
+} else {
+
+    link.hidden = true;
+
+    link.style.display = 'none';
+
+    link.removeAttribute('href');
+
+}
 
             image.hidden = !v.image;
 
@@ -3337,7 +3389,11 @@ function withBlanco(p) {
         // SAVE MANUFACTURER MODEL NUMBER
 
         v.model = number;
+        
+// OFFICIAL MANUFACTURER PRODUCT URL
 
+v.productUrl = family.links?.[number];
+        
     }
 
 
@@ -3787,6 +3843,74 @@ function printUpdated() {
 
 }
 
-// INITIALIZE APPLICATION
+// =====================================================
+// AUTOMATIC MANUFACTURER CATALOGUE
+// =====================================================
 
-start();
+async function loadManufacturerCatalogue() {
+
+    try {
+
+        // LOAD BLANCO CANADA CATALOGUE
+
+        const response = await fetch(
+            'https://raw.githubusercontent.com/SpecBuilder823/Labels-Showroom/main/blanco.json',
+            {
+                cache: 'no-store',
+                signal: AbortSignal.timeout(8000)
+            }
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                'BLANCO catalogue unavailable.'
+            );
+
+        }
+
+        const products = await response.json();
+
+
+        // VALIDATE CATALOGUE
+
+        if (!Array.isArray(products)) {
+
+            throw new Error(
+                'Invalid BLANCO catalogue.'
+            );
+
+        }
+
+
+        // ADD AUTOMATIC PRODUCT FAMILIES
+
+        blanco.unshift(...products);
+
+        console.log(
+            'BLANCO catalogue loaded:',
+            products.length,
+            'product families'
+        );
+
+    } catch (error) {
+
+        console.warn(
+            'Using existing manufacturer catalogue.',
+            error
+        );
+
+    } finally {
+
+        start();
+
+    }
+
+}
+
+
+// =====================================================
+// INITIALIZE APPLICATION
+// =====================================================
+
+loadManufacturerCatalogue();
