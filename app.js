@@ -1379,7 +1379,7 @@ const finishColours = {
     'cafe brown': '#59483B',
     'coal black': '#202020',
     'volcano grey': '#85827E',
-    'concrete grey': '#A9A8A4'
+    'concrete grey': '#A9A8A4',
         // BLANCO METALLIC FINISHES
 
     'pvd steel': '#999E9F',
