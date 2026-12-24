@@ -399,51 +399,7 @@
                  CUSTOMER CATALOGUE
             ========================================== -->
 
-            <details>
-
-                <summary>
-                    Customer catalogue
-                </summary>
-
-
-                <!-- CATALOGUE INSTRUCTIONS -->
-
-                <p>
-                    Enter the final HTTPS address of your customer
-                    HTML file. Export and upload that file separately
-                    after changes. Test a scan before printing.
-                </p>
-
-
-                <!-- PUBLIC CATALOGUE URL -->
-
-                <label>
-
-                    Public catalogue URL
-
-                    <input
-                        type="url"
-                        id="url"
-                        placeholder="https://…/catalogue.html"
-                    >
-
-                </label>
-
-
-                <!-- SAVE CATALOGUE URL -->
-
-                <button onclick="setURL()">
-                    Save URL
-                </button>
-
-
-                <!-- EXPORT CUSTOMER CATALOGUE -->
-
-                <button onclick="publishFile()">
-                    Export HTML
-                </button>
-
-            </details>
+            <button onclick="publishFile()">Copy product page</button>
 
 
             <!-- ==========================================
@@ -497,12 +453,12 @@
 
     <!-- QR CODE GENERATOR -->
 
-    <script src="qr.js"></script>
+    <script src="photos.js"></script><script src="qr.js"></script>
 
 
     <!-- MAIN APPLICATION -->
 
-    <script src="app.js?v=gold"></script>
+    <script src="app.js?v=product2"></script>
 
 
 </body>
