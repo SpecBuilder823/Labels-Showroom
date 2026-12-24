@@ -1,0 +1,607 @@
+name: BLANCO Canada Sinks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 35
+
+    steps:
+
+      - name: Load showroom application
+        uses: actions/checkout@v4
+
+      - name: Build BLANCO Canada sink catalogue
+        shell: python
+        run: |
+          import json
+          import re
+          import time
+
+          from pathlib import Path
+          from urllib.request import urlopen
+          from urllib.parse import quote
+
+
+          # ==========================================
+          # BLANCO CANADA
+          # ==========================================
+
+          root = 'https://www.blanco.com'
+
+
+          # ==========================================
+          # READ OFFICIAL MANUFACTURER PAGES
+          # ==========================================
+
+          def read(path):
+
+              for attempt in range(3):
+
+                  time.sleep(1 + attempt * 3)
+
+                  try:
+
+                      url = root + quote(
+                          path,
+                          safe='/%.-_'
+                      )
+
+                      with urlopen(
+                          url,
+                          timeout=30
+                      ) as response:
+
+                          return response.read().decode()
+
+                  except OSError:
+
+                      if attempt == 2:
+                          raise
+
+
+          # ==========================================
+          # IDENTIFY SINK PRODUCT PAGES
+          # ==========================================
+
+          paths = sorted(
+
+              set(
+
+                  re.findall(
+
+                      r'href="(/can-en/sinks/[^"]+/[0-9]{6})"',
+
+                      read('/can-en/sinks')
+
+                  )
+
+              )
+
+          )
+
+          groups = []
+
+          photos = {}
+
+          print(
+              'Product pages identified:',
+              len(paths)
+          )
+
+
+          # ==========================================
+          # PROCESS PRODUCT COLLECTIONS
+          # ==========================================
+
+          for path in paths:
+
+              html = read(path)
+
+              a = json.loads(
+
+                  re.search(
+
+                      r'<script[^>]+data-nuxt-data[^>]*>(.*?)</script>',
+
+                      html,
+
+                      re.S
+
+                  )[1]
+
+              )
+
+              p = next(
+
+                  x for x in a
+
+                  if isinstance(x, dict)
+
+                  and 'picker' in x
+
+                  and 'variants' in x
+
+              )
+
+              attrs = {}
+
+              parts = {}
+
+
+              # ======================================
+              # IDENTIFY MATERIALS AND COLOURS
+              # ======================================
+
+              for i in a[p['picker']]:
+
+                  g = a[i]
+
+                  key = a[g['name']]
+
+                  if key not in (
+                      'colour',
+                      'rawmaterial'
+                  ):
+                      continue
+
+                  for j in a[g['values']]:
+
+                      option = a[j]
+
+                      for k in a[
+                          option['matchingVariants']
+                      ]:
+
+                          model = a[
+                              a[k]['variantKey']
+                          ]
+
+                          attrs.setdefault(
+                              model,
+                              {}
+                          )[key] = a[
+                              a[option['value']]['termLabel']
+                          ]
+
+
+              # ======================================
+              # PROCESS INDIVIDUAL MODELS
+              # ======================================
+
+              for i in a[p['variants']]:
+
+                  v = a[i]
+
+                  m = a[v['key']]
+
+                  data = attrs[m]
+
+                  material = data['rawmaterial']
+
+                  finish = data.get(
+                      'colour',
+                      material
+                  )
+
+                  name = (
+                      a[p['name']] +
+                      ' · ' +
+                      material
+                  )
+
+
+                  # SEPARATE PRODUCT MATERIALS
+
+                  row = parts.setdefault(
+
+                      material,
+
+                      dict(
+
+                          name=name,
+
+                          finishes={},
+
+                          links={},
+
+                          sink=True
+
+                      )
+
+                  )
+
+
+                  # OFFICIAL PRODUCT PAGE
+
+                  link = a[
+                      a[v['meta']]['url']
+                  ]
+
+
+                  # VALIDATE PRODUCT INFORMATION
+
+                  if (
+
+                      m in photos or
+
+                      finish in row['finishes'].values() or
+
+                      not link.startswith('sinks/') or
+
+                      not link.endswith('/' + m)
+
+                  ):
+
+                      raise ValueError(m)
+
+
+                  # ==================================
+                  # IDENTIFY OFFICIAL PRODUCT PHOTO
+                  # ==================================
+
+                  shot = next(
+
+                      a[k]
+
+                      for j in a[v['images']]
+
+                      if 'main' in a[j]
+
+                      for k in a[a[j]['main']]
+
+                      if 'BasicVersion' in a[
+                          a[k]['imageLabelKey']
+                      ]
+
+                  )
+
+                  photo = a[
+
+                      a[
+                          a[shot['images']][1]
+                      ]['url']
+
+                  ]
+
+
+                  # VALIDATE MANUFACTURER IMAGE
+
+                  if not photo.startswith(
+                      'https://cdn.blanco.com/'
+                  ):
+
+                      raise ValueError(m)
+
+
+                  # SAVE MANUFACTURER INFORMATION
+
+                  photos[m] = photo
+
+                  row['finishes'][m] = finish
+
+                  row['links'][m] = (
+                      root +
+                      '/can-en/' +
+                      link
+                  )
+
+
+              groups.extend(
+                  parts.values()
+              )
+
+              print(
+                  'Processed:',
+                  a[p['name']]
+              )
+
+
+          # ==========================================
+          # VALIDATE COMPLETE CATALOGUE
+          # ==========================================
+
+          print(
+              'Product pages:',
+              len(paths)
+          )
+
+          print(
+              'Product and material groups:',
+              len(groups)
+          )
+
+          print(
+              'Individual models:',
+              len(photos)
+          )
+
+          if len(photos) != 400:
+
+              raise ValueError(
+                  'Review Canada model count'
+              )
+
+
+          # ==========================================
+          # GENERATE SINK DATABASE
+          # ==========================================
+
+          Path('sinks.js').write_text(
+
+              'window.sinkGroups=' +
+
+              json.dumps(groups) +
+
+              ';\nObject.assign(window.blancoPhotos,' +
+
+              json.dumps(photos) +
+
+              ');'
+
+          )
+
+
+          # ==========================================
+          # CONNECT DATABASE TO LABEL MANAGER
+          # ==========================================
+
+          js = Path('app.js').read_text()
+
+
+          if 'window.sinkGroups' not in js:
+
+
+              # SAFE CODE REPLACEMENT
+
+              def change(old, new):
+
+                  global js
+
+                  if js.count(old) != 1:
+
+                      raise ValueError(old)
+
+                  js = js.replace(old, new)
+
+
+              # ======================================
+              # LOAD SINK PRODUCT FAMILIES
+              # ======================================
+
+              change(
+
+                  'function withBlanco(p)',
+
+                  '''
+          // BLANCO CANADA SINK CATALOGUE
+
+          blanco.unshift(
+              ...(window.sinkGroups || [])
+          );
+
+
+          // ADDITIONAL SINK COLOURS
+
+          Object.assign(finishColours, {
+
+              'ceramic white': '#FAFAF8',
+
+              'mystic black': '#252525',
+
+              'cloud white': '#F7F7F5'
+
+          });
+
+
+          function withBlanco(p)'''
+
+              )
+
+
+              # ======================================
+              # IDENTIFY SINK PRODUCTS
+              # ======================================
+
+              change(
+
+                  'name: family.name,',
+
+                  'name: family.name, sink: family.sink,'
+
+              )
+
+
+              # ======================================
+              # DISPLAY COLOURS INSTEAD OF FINISHES
+              # ======================================
+
+              change(
+
+                  '/sink|precis/i.test(p.name)',
+
+                  'p.sink || /sink|precis/i.test(p.name)'
+
+              )
+
+
+              # ======================================
+              # ALLOW OFFICIAL SINK PRODUCT LINKS
+              # ======================================
+
+              change(
+
+                  "'https://www.blanco.com/can-en/faucets/'",
+
+                  "'https://www.blanco.com/can-en/faucets/') || v.productUrl?.startsWith('https://www.blanco.com/can-en/sinks/'"
+
+              )
+
+
+              # ======================================
+              # UPDATE CUSTOMER VIEW MESSAGE
+              # ======================================
+
+              change(
+
+                  'Select a verified BLANCO faucet.',
+
+                  'Select a verified BLANCO product.'
+
+              )
+
+
+              # ======================================
+              # INDEPENDENT SHOWROOM WORKSPACES
+              # ======================================
+
+              change(
+
+                  "const key = 'ensuite.labels.v1';",
+
+                  """
+
+          const room = (
+
+              new URLSearchParams(
+                  location.search
+              ).get('showroom') || ''
+
+          ).trim().toLowerCase();
+
+
+          // VALIDATE SHOWROOM CODE
+
+          if (
+              room &&
+              !/^[a-z0-9-]{1,40}$/.test(room)
+          ) {
+
+              throw Error(
+                  'Invalid showroom code'
+              );
+
+          }
+
+
+          // SEPARATE LOCAL SHOWROOM DATA
+
+          const key =
+
+              'ensuite.labels.v1' +
+
+              (room ? '.' + room : '');
+
+
+          // DISPLAY SHOWROOM NAME
+
+          if (room) {
+
+              const title =
+                  document.createElement('strong');
+
+              title.textContent =
+                  room.toUpperCase();
+
+              document.querySelector(
+                  'header .brand'
+              ).after(title);
+
+          }
+
+          """
+
+              )
+
+
+              # ======================================
+              # INDEPENDENT SHOWROOM QR ADDRESSES
+              # ======================================
+
+              change(
+
+                  "return 'p-' + p.id",
+
+                  "return 'p-' + (room ? room + '-' : '') + p.id"
+
+              )
+
+
+              # SAVE UPDATED APPLICATION
+
+              Path('app.js').write_text(js)
+
+
+              # ======================================
+              # CONNECT NEW DATABASE TO INDEX
+              # ======================================
+
+              index = Path(
+                  'index.html'
+              ).read_text()
+
+              tag = '<script src="photos.js"></script>'
+
+              if tag not in index:
+
+                  raise ValueError(
+                      'Missing photos.js'
+                  )
+
+              index = index.replace(
+
+                  tag,
+
+                  tag +
+                  '<script src="sinks.js"></script>'
+
+              )
+
+              Path('index.html').write_text(
+
+                  index.replace(
+
+                      'app.js?v=product2',
+
+                      'app.js?v=sinks1'
+
+                  )
+
+              )
+
+
+          print(
+              'BLANCO Canada sink catalogue ready.'
+          )
+
+
+      - name: Validate application
+
+        run: |
+          node --check app.js
+          node --check sinks.js
+
+
+      - name: Save changes on a separate branch
+
+        run: |
+          git switch -c "blanco-sinks-$GITHUB_RUN_ID"
+
+          git config user.name "github-actions[bot]"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app.js index.html sinks.js
+
+          git commit -m "Add BLANCO Canada sinks, colours, photos and showroom workspaces"
+
+          git push origin HEAD
