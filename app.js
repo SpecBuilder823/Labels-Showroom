@@ -2887,7 +2887,22 @@ link.style.display = 'none';
 
 if (
     v.productUrl?.startsWith(
-        'https://www.blanco.com/can-en/faucets/') || v.productUrl?.startsWith('https://www.blanco.com/can-en/sinks/'
+        'https://www.blanco.com/can-en/faucets/') || v.productUrl?.startsWith(
+        'https://www.blanco.com/can-en/sinks/'
+
+        ) ||
+
+        v.productUrl?.startsWith(
+
+            'https://www.blanco.com/can-en/accessories/'
+
+        ) ||
+
+        v.productUrl?.startsWith(
+
+            'https://www.blanco.com/can-en/soap-dispensers/'
+
+        
     )
 ) {
 
@@ -3152,7 +3167,7 @@ function productLink(p) {
 
     if (
         !v.productUrl ||
-        !window.blancoPhotos?.[v.model]
+        !v.model
     ) {
         return '';
     }
@@ -3316,7 +3331,7 @@ function publishFile() {
     if (!productLink(p)) {
 
         return alert(
-            'Select a verified BLANCO product.'
+            'Select a recognized BLANCO product.'
         );
 
     }
@@ -3464,6 +3479,21 @@ Object.assign(finishColours, {
     'cloud white': '#F7F7F5'
 
 });
+
+
+
+
+// BLANCO ACCESSORIES AND SOAP DISPENSERS
+
+blanco.unshift(
+    ...(window.blancoExtras || [])
+);
+
+
+// UNCONFIRMED FINISH INDICATOR
+
+finishColours['finish unconfirmed'] =
+    'repeating-linear-gradient(135deg,white 0 2px,gray 2px 3px)';
 
 
 function withBlanco(p) {
