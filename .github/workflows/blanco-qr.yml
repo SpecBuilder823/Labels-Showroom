@@ -1,0 +1,709 @@
+name: BLANCO QR Prices
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+
+    steps:
+
+      - name: Load showroom application
+        uses: actions/checkout@v4
+
+      - name: Prepare BLANCO product pages
+        shell: python
+        run: |
+          import json
+          import re
+          import time
+
+          from pathlib import Path
+          from urllib.request import urlopen
+
+
+          # ==========================================
+          # BLANCO MANUFACTURER PHOTOS
+          # ==========================================
+
+          photos = {}
+
+          catalogue = json.loads(
+              Path('blanco.json').read_text()
+          )
+
+          for family in catalogue:
+
+              links = family['links']
+
+              for url in links.values():
+
+                  if not url.startswith(
+                      'https://www.blanco.com/can-en/faucets/'
+                  ):
+                      raise ValueError(url)
+
+                  try:
+
+                      time.sleep(1)
+
+                      html = urlopen(
+                          url,
+                          timeout=25
+                      ).read().decode()
+
+                      a = json.loads(
+                          re.search(
+                              r'<script[^>]+data-nuxt-data[^>]*>(.*?)</script>',
+                              html,
+                              re.S
+                          )[1]
+                      )
+
+                      product = next(
+                          x for x in a
+                          if isinstance(x, dict)
+                          and 'picker' in x
+                          and 'variants' in x
+                      )
+
+                      for i in a[product['variants']]:
+
+                          v = a[i]
+
+                          for j in a[v['images']]:
+
+                              if 'main' not in a[j]:
+                                  continue
+
+                              for k in a[a[j]['main']]:
+
+                                  obj = a[k]
+
+                                  if 'BasicVersion' not in a[obj['imageLabelKey']]:
+                                      continue
+
+                                  photo = a[
+                                      a[
+                                          a[obj['images']][1]
+                                      ]['url']
+                                  ]
+
+                                  if photo.startswith(
+                                      'https://cdn.blanco.com/'
+                                  ):
+
+                                      photos[a[v['key']]] = photo
+
+                      if links.keys() <= photos.keys():
+                          break
+
+                  except Exception as error:
+
+                      print(error)
+
+              if not links.keys() <= photos.keys():
+
+                  raise ValueError(
+                      family['name']
+                  )
+
+          Path('photos.js').write_text(
+              'window.blancoPhotos = ' +
+              json.dumps(photos) +
+              ';'
+          )
+
+          print(
+              len(photos),
+              'BLANCO product photographs identified'
+          )
+
+
+          # ==========================================
+          # LOAD EXISTING APPLICATION
+          # ==========================================
+
+          js = Path('app.js').read_text()
+
+          if 'function productLink(' in js:
+
+              raise ValueError(
+                  'Already installed'
+              )
+
+
+          # ==========================================
+          # UPDATE APPLICATION BLOCKS
+          # ==========================================
+
+          def swap(left, right, value):
+
+              global js
+
+              i = js.index(left)
+
+              js = (
+                  js[:i] +
+                  value +
+                  '\n' +
+                  js[js.index(right, i):]
+              )
+
+
+          # ==========================================
+          # INDIVIDUAL PRODUCT QR
+          # ==========================================
+
+          swap(
+              'function qr(id)',
+              'const q = new QR',
+              """
+          function qr(id) {
+
+              const link = productLink(
+                  item(id)
+              );
+
+              if (!link) return '';
+
+          """
+          )
+
+
+          # ==========================================
+          # QR STATUS
+          # ==========================================
+
+          swap(
+              "by('url').value = db.url;",
+              '// CHECK FOR PRICE UPDATES',
+              """
+
+              by('price').checked = db.price;
+
+              by('hint').textContent = !p
+
+                  ? ''
+
+                  : productLink(p)
+
+                      ? 'Publish or update ' +
+                        fileName(p) +
+                        ' before printing.'
+
+                      : 'No verified BLANCO page. No QR.';
+
+          """
+          )
+
+
+          # ==========================================
+          # PRINT VALIDATION
+          # ==========================================
+
+          swap(
+              '!db.url &&',
+              '// GENERATE ALL REQUIRED LABEL COPIES',
+              """
+
+                  rows.some(
+                      p => !productLink(p)
+                  ) &&
+
+                  !confirm(
+                      'Some labels will print without a QR. Continue?'
+                  )
+
+              ) return;
+
+          """
+          )
+
+
+          # ==========================================
+          # REMOVE OLD CATALOGUE SETTINGS
+          # ==========================================
+
+          swap(
+              'function setURL()',
+              'function validURL(',
+              ''
+          )
+
+
+          # ==========================================
+          # CUSTOMER MODEL AND PRICE
+          # ==========================================
+
+          swap(
+              'sku.textContent =',
+              'finish.textContent =',
+              """
+
+                      sku.textContent =
+                          'Model ' + v.model;
+
+                      price.textContent =
+
+                          v.price === null
+
+                              ? 'Ask for pricing'
+
+                              : '$' +
+                                v.price.toFixed(2) +
+                                ' CAD plus tax';
+
+          """
+          )
+
+
+          # ==========================================
+          # REMOVE PRIVATE PRODUCT DOCUMENTS
+          # ==========================================
+
+          swap(
+              '// PRODUCT DOCUMENTS AND VIDEOS',
+              '// CUSTOMER PAGE',
+              """
+              }
+
+              show();
+
+          }
+
+          """
+          )
+
+
+          # ==========================================
+          # PUBLIC INFORMATION ONLY
+          # ==========================================
+
+          swap(
+              'JSON.stringify(products.map(',
+              '.replace(/</g',
+              'JSON.stringify(products)'
+          )
+
+          js = js.replace(
+              'const sku = add(',
+              'const modelLabel = add('
+          ).replace(
+              'sku.textContent',
+              'modelLabel.textContent'
+          )
+
+
+          # ==========================================
+          # SEARCH ENGINE PREFERENCES
+          # ==========================================
+
+          js = js.replace(
+              '<meta charset="utf-8">',
+              '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">'
+          )
+
+
+          # ==========================================
+          # THE ENSUITE CUSTOMER HEADER
+          # ==========================================
+
+          swap(
+              '// CUSTOMER PAGE HEADER',
+              '// PRODUCT NOT FOUND',
+              """
+
+                  const header = add(
+                      'header',
+                      ''
+                  );
+
+                  header.style.cssText = `
+                      background: black;
+                      text-align: center;
+                      border-bottom: 2px solid #bd9853;
+                      margin: -18px -18px 18px;
+                      padding: 10px;
+                  `;
+
+                  const logo = add(
+                      'img',
+                      '',
+                      header
+                  );
+
+                  logo.src =
+                      'TheEnsuiteLogo_WhiteOnBlack.jpg';
+
+                  logo.alt = 'The Ensuite';
+
+                  logo.style.cssText = `
+                      width: 180px;
+                      margin: 0;
+                  `;
+
+          """
+          )
+
+
+          # ==========================================
+          # MANUFACTURER PHOTO INTEGRATION
+          # ==========================================
+
+          js = js.replace(
+              'https://raw.githubusercontent.com/SpecBuilder823/Labels-Showroom/main/blanco.json',
+              './blanco.json'
+          )
+
+          js = js.replace(
+              'v.productUrl = family.links?.[number];',
+              """
+
+                  v.productUrl =
+                      family.links?.[number];
+
+                  v.image ||=
+                      window.blancoPhotos?.[number] || '';
+
+              """
+          )
+
+
+          # ==========================================
+          # INDIVIDUAL CUSTOMER PRODUCT PAGE
+          # ==========================================
+
+          swap(
+              'function customer()',
+              '// MANUFACTURER PRODUCT DATABASE',
+              """
+
+          function fileName(p) {
+
+              return 'p-' + p.id + '.html';
+
+          }
+
+
+          // INDIVIDUAL PRODUCT ADDRESS
+
+          function productLink(p) {
+
+              if (
+                  !p ||
+                  !/^[a-z0-9-]+$/i.test(p.id)
+              ) {
+                  return '';
+              }
+
+              const v =
+                  withCatalogue(p).variants[0];
+
+              if (
+                  !v.productUrl ||
+                  !window.blancoPhotos?.[v.model]
+              ) {
+                  return '';
+              }
+
+              return new URL(
+                  fileName(p),
+                  location.href
+              ).href;
+
+          }
+
+
+          // CUSTOMER PRODUCT INFORMATION
+
+          function productPage(p) {
+
+              const product = withCatalogue(p);
+
+              const prices = new Map();
+
+
+              // READ REGISTERED SELLING PRICES
+
+              for (const row of db.items) {
+
+                  if (row.section !== p.section) {
+                      continue;
+                  }
+
+                  for (
+                      const v of withCatalogue(row).variants
+                  ) {
+
+                      if (
+                          !v.productUrl ||
+                          !String(v.price ?? '').trim()
+                      ) {
+                          continue;
+                      }
+
+                      const n = Number(v.price);
+
+                      if (
+                          !Number.isFinite(n) ||
+                          n < 0
+                      ) {
+                          continue;
+                      }
+
+                      if (!prices.has(v.model)) {
+
+                          prices.set(
+                              v.model,
+                              new Set()
+                          );
+
+                      }
+
+                      prices.get(v.model).add(n);
+
+                  }
+
+              }
+
+
+              // PREPARE PUBLIC FINISHES
+
+              const variants = product.variants
+
+                  .filter(
+                      v => v.productUrl
+                  )
+
+                  .map(v => {
+
+                      const values = [
+                          ...(prices.get(v.model) || [])
+                      ];
+
+                      return {
+
+                          model: v.model,
+
+                          finish: v.finish,
+
+                          price:
+                              values.length === 1
+                                  ? values[0]
+                                  : null,
+
+                          image:
+                              window.blancoPhotos[v.model],
+
+                          productUrl:
+                              v.productUrl
+
+                      };
+
+                  });
+
+
+              // EXPORT ONE PRODUCT ONLY
+
+              return page(
+
+                  [
+                      {
+
+                          id: 'product',
+
+                          brand: 'BLANCO',
+
+                          name: product.name,
+
+                          variants
+
+                      }
+                  ],
+
+                  'product'
+
+              );
+
+          }
+
+
+          // CUSTOMER PREVIEW
+
+          function customer() {
+
+              const p = item(selected);
+
+              if (!productLink(p)) {
+
+                  return alert(
+                      'No verified BLANCO page yet.'
+                  );
+
+              }
+
+              popup(
+
+                  'Customer view',
+
+                  '<iframe title="Product"></iframe>'
+
+              );
+
+              modal.querySelector('iframe').srcdoc =
+                  productPage(p);
+
+          }
+
+
+          // COPY INDIVIDUAL PRODUCT PAGE
+
+          function publishFile() {
+
+              const p = item(selected);
+
+              if (!productLink(p)) {
+
+                  return alert(
+                      'Select a verified BLANCO faucet.'
+                  );
+
+              }
+
+              popup(
+
+                  'Public product page',
+
+                  '<p>Public prices included. Save as:</p>' +
+
+                  '<b>' + fileName(p) + '</b>' +
+
+                  '<textarea readonly style="width:100%;height:180px" onclick="this.select()"></textarea>' +
+
+                  '<button type="button" class="dark" id="copyPage">Copy HTML</button>'
+
+              );
+
+              const box =
+                  modal.querySelector('textarea');
+
+              box.value = productPage(p);
+
+              by('copyPage').onclick = async () => {
+
+                  box.select();
+
+                  try {
+
+                      await navigator.clipboard.writeText(
+                          box.value
+                      );
+
+                      by('copyPage').textContent =
+                          'Copied';
+
+                  } catch {
+
+                      alert(
+                          'Press Ctrl+C to copy the selected HTML.'
+                      );
+
+                  }
+
+              };
+
+          }
+
+
+          // APPLICATION STARTUP
+
+          function start() {
+
+              if (
+                  location.hash.startsWith('#product=')
+              ) {
+
+                  document.body.textContent =
+                      'Please scan an updated showroom label.';
+
+                  return;
+
+              }
+
+              render();
+
+          }
+
+          """
+          )
+
+
+          # ==========================================
+          # SAVE UPDATED JAVASCRIPT
+          # ==========================================
+
+          Path('app.js').write_text(js)
+
+
+          # ==========================================
+          # UPDATE INTERNAL SETTINGS
+          # ==========================================
+
+          s = Path('index.html').read_text()
+
+          i = s.rindex(
+              '<details',
+              0,
+              s.index('Customer catalogue')
+          )
+
+          s = (
+              s[:i] +
+              '<button onclick="publishFile()">Copy product page</button>' +
+              s[s.index('</details>', i) + 10:]
+          )
+
+          s = s.replace(
+              'app.js?v=gold',
+              'app.js?v=product2'
+          )
+
+          s = s.replace(
+              '<script src="qr.js">',
+              '<script src="photos.js"></script><script src="qr.js">'
+          )
+
+          Path('index.html').write_text(s)
+
+
+      - name: Validate application
+
+        run: |
+          node --check app.js
+          node --check photos.js
+
+
+      - name: Save changes on a separate branch
+
+        run: |
+          git switch -c "blanco-prices-$GITHUB_RUN_ID"
+
+          git config user.name "github-actions[bot]"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app.js index.html photos.js
+
+          git commit -m "Add BLANCO product pages with finish prices"
+
+          git push origin HEAD
