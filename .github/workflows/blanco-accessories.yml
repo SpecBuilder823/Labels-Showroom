@@ -1,0 +1,655 @@
+name: BLANCO Accessories and Soap Dispensers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 40
+
+    steps:
+
+      - name: Load showroom application
+        uses: actions/checkout@v4
+
+      - name: Build BLANCO accessories catalogue
+        shell: python
+        run: |
+          import json
+          import re
+          import time
+
+          from pathlib import Path
+          from urllib.request import urlopen
+
+
+          # ==========================================
+          # BLANCO CANADA
+          # ==========================================
+
+          root = 'https://www.blanco.com/can-en/'
+
+
+          # ==========================================
+          # READ MANUFACTURER INFORMATION
+          # ==========================================
+
+          def read(path):
+
+              for n in range(3):
+
+                  time.sleep(1 + 2*n)
+
+                  try:
+
+                      with urlopen(
+                          root + path,
+                          timeout=25
+                      ) as r:
+
+                          return r.read().decode()
+
+                  except OSError:
+
+                      if n == 2:
+                          raise
+
+
+          # ==========================================
+          # ACCESSORY CATEGORIES
+          # ==========================================
+
+          paths = set()
+
+          categories = [
+
+              'accessory-kits',
+              'baskets',
+              'cutting-boards',
+              'grids',
+              'trays',
+              'pull-out-storages'
+
+          ]
+
+          for sub in categories:
+
+              page = read(
+                  'accessories/' + sub
+              )
+
+              paths.update(
+
+                  re.findall(
+
+                      r'href="/can-en/(accessories/[^"]+/[0-9]{6})"',
+
+                      page
+
+                  )
+
+              )
+
+
+          # ==========================================
+          # ADDITIONAL VERIFIED SINK GRIDS
+          # ==========================================
+
+          grids = {
+
+              'largebowl':
+                  '220998 223190 224405 225197 226788 226828 235918 235971 236783 237144 237526 516364',
+
+              'leftbowl':
+                  '221008 222429',
+
+              'rightbowl':
+                  '221009 222469',
+
+              'smallbowl':
+                  '225791 226790 226830 231342 235919 235959 236782 237145 237525 516366',
+
+              '':
+                  '203999 221010 221013 221014 221206 222466 223191 223200 231599 231640 232716 233024 233030 233069 233078 233080 233532 233953 234059 234061 234691 235011 235865 235914 235915 235916 235950 235958 235968 236593 236594 236714 237140 237141 237142 237143 237146 237516 237527 239955 515301 516363'
+
+          }
+
+
+          # BUILD GRID PRODUCT LINKS
+
+          for bowl, numbers in grids.items():
+
+              suffix = (
+
+                  '%28' + bowl + '%29'
+
+                  if bowl else ''
+
+              )
+
+              for m in numbers.split():
+
+                  paths.add(
+
+                      f'accessories/grids/sinkgrid{suffix}_60.998.{m}/{m}'
+
+                  )
+
+
+          # ==========================================
+          # SOAP DISPENSER COLLECTIONS
+          # ==========================================
+
+          dispensers = [
+
+              'artona_178.105.442047',
+
+              'empressa_99.201.442516',
+
+              'lato_137.301.402298',
+
+              'rivana_189.815.443029',
+
+              'torre_181.501.527744'
+
+          ]
+
+          for code in dispensers:
+
+              paths.add(
+
+                  'soap-dispensers/blanco' +
+
+                  code +
+
+                  '/' +
+
+                  code[-6:]
+
+              )
+
+
+          # ==========================================
+          # PRODUCT DATABASE
+          # ==========================================
+
+          groups = {}
+
+          photos = {}
+
+          seen = set()
+
+
+          # ==========================================
+          # PROCESS OFFICIAL PRODUCT PAGES
+          # ==========================================
+
+          for path in sorted(paths):
+
+              if path[-6:] in seen:
+                  continue
+
+              html = read(path)
+
+              a = json.loads(
+
+                  re.search(
+
+                      r'<script[^>]+data-nuxt-data[^>]*>(.*?)</script>',
+
+                      html,
+
+                      re.S
+
+                  )[1]
+
+              )
+
+              p = next(
+
+                  x for x in a
+
+                  if isinstance(x, dict)
+
+                  and 'picker' in x
+
+                  and 'variants' in x
+
+              )
+
+
+              # PRODUCT TITLES
+
+              titles = {
+
+                  a[a[j]['key']]:
+                  a[a[j]['name']]
+
+                  for j in a[p['products']]
+
+              }
+
+
+              # ======================================
+              # PROCESS INDIVIDUAL MODELS
+              # ======================================
+
+              for i in a[p['variants']]:
+
+                  v = a[i]
+
+                  m = a[v['key']]
+
+                  link = a[
+                      a[v['meta']]['url']
+                  ]
+
+
+                  # VALIDATE PRODUCT URL
+
+                  if (
+
+                      not link.startswith(
+                          path.split('/')[0] + '/'
+                      )
+
+                      or not link.endswith('/' + m)
+
+                  ):
+
+                      raise ValueError(m)
+
+
+                  # PREVENT DUPLICATES
+
+                  if m in seen:
+                      continue
+
+                  seen.add(m)
+
+
+                  # PRODUCT ATTRIBUTES
+
+                  attrs = {
+
+                      a[a[j]['name']]:
+
+                      a[
+                          a[a[j]['value']]['termLabel']
+                      ]
+
+                      for j in (
+
+                          a[v['importantProperties']] +
+
+                          a[v['attributes']]
+
+                      )
+
+                  }
+
+
+                  # ==================================
+                  # SOAP DISPENSER VARIATIONS
+                  # ==================================
+
+                  if path.startswith('soap-'):
+
+                      name = (
+                          a[p['name']] +
+                          ' Soap Dispenser'
+                      )
+
+                      key = (
+
+                          m if m == '400601'
+
+                          else (
+                              name,
+                              attrs.get('fillingcapacity')
+                          )
+
+                      )
+
+                      finish = (
+
+                          titles[
+                              a[v['productKey']]
+                          ].partition(', ')[2]
+
+                          or 'Finish unconfirmed'
+
+                      )
+
+
+                  # ==================================
+                  # INDIVIDUAL ACCESSORIES
+                  # ==================================
+
+                  else:
+
+                      name = a[p['name']]
+
+                      key = m
+
+                      finish = (
+
+                          attrs.get('colour')
+
+                          or attrs.get('rawmaterial')
+
+                          or 'Standard'
+
+                      )
+
+
+                  # ==================================
+                  # SAVE PRODUCT FAMILY
+                  # ==================================
+
+                  g = groups.setdefault(
+
+                      key,
+
+                      dict(
+
+                          name=name,
+
+                          finishes={},
+
+                          links={}
+
+                      )
+
+                  )
+
+
+                  if finish in g['finishes'].values():
+
+                      raise ValueError(m)
+
+
+                  g['finishes'][m] = finish
+
+                  g['links'][m] = root + link
+
+
+                  # ==================================
+                  # OFFICIAL PRODUCT PHOTOGRAPH
+                  # ==================================
+
+                  for j in a[v['images']]:
+
+                      if 'main' not in a[j]:
+                          continue
+
+                      for k in a[a[j]['main']]:
+
+                          obj = a[k]
+
+                          if 'BasicVersion' not in a[
+                              obj['imageLabelKey']
+                          ]:
+
+                              continue
+
+                          img = a[
+
+                              a[
+                                  a[obj['images']][0]
+                              ]['url']
+
+                          ]
+
+                          if img.startswith(
+                              'https://cdn.blanco.com/'
+                          ):
+
+                              photos[m] = img
+
+
+              print(
+                  'Processed:',
+                  a[p['name']]
+              )
+
+
+          # ==========================================
+          # CATALOGUE VALIDATION
+          # ==========================================
+
+          print(
+              'Verified products:',
+              len(seen)
+          )
+
+          print(
+              'Official photographs:',
+              len(photos)
+          )
+
+          print(
+              'Missing photographs:',
+              sorted(seen - photos.keys())
+          )
+
+
+          if len(seen) < 136:
+
+              raise ValueError(
+                  'Incomplete manufacturer catalogue'
+              )
+
+
+          # ==========================================
+          # GENERATE ACCESSORIES DATABASE
+          # ==========================================
+
+          out = (
+
+              'window.blancoExtras=' +
+
+              json.dumps(
+                  list(groups.values())
+              ) +
+
+              ';\n'
+
+          )
+
+          out += (
+
+              'Object.assign(window.blancoPhotos,' +
+
+              json.dumps(photos) +
+
+              ');'
+
+          )
+
+          Path('extras.js').write_text(out)
+
+
+          # ==========================================
+          # CONNECT TO LABEL MANAGER
+          # ==========================================
+
+          js = Path('app.js').read_text()
+
+
+          if 'window.blancoExtras' not in js:
+
+
+              # SAFE CODE REPLACEMENT
+
+              def edit(old, new):
+
+                  global js
+
+                  if js.count(old) != 1:
+
+                      raise ValueError(old)
+
+                  js = js.replace(old, new)
+
+
+              # ======================================
+              # LOAD NEW PRODUCT COLLECTIONS
+              # ======================================
+
+              edit(
+
+                  'function withBlanco(p)',
+
+                  """
+
+          // BLANCO ACCESSORIES AND SOAP DISPENSERS
+
+          blanco.unshift(
+              ...(window.blancoExtras || [])
+          );
+
+
+          // UNCONFIRMED FINISH INDICATOR
+
+          finishColours['finish unconfirmed'] =
+              'repeating-linear-gradient(135deg,white 0 2px,gray 2px 3px)';
+
+
+          function withBlanco(p)"""
+
+              )
+
+
+              # ======================================
+              # OFFICIAL MANUFACTURER LINKS
+              # ======================================
+
+              edit(
+
+                  "'https://www.blanco.com/can-en/sinks/'",
+
+                  """
+                  'https://www.blanco.com/can-en/sinks/'
+
+                  ) ||
+
+                  v.productUrl?.startsWith(
+
+                      'https://www.blanco.com/can-en/accessories/'
+
+                  ) ||
+
+                  v.productUrl?.startsWith(
+
+                      'https://www.blanco.com/can-en/soap-dispensers/'
+
+                  """
+
+              )
+
+
+              # ======================================
+              # ALLOW PRODUCTS WITHOUT PHOTOS
+              # ======================================
+
+              edit(
+
+                  '!window.blancoPhotos?.[v.model]',
+
+                  '!v.model'
+
+              )
+
+
+              # ======================================
+              # UPDATE CUSTOMER VIEW MESSAGE
+              # ======================================
+
+              edit(
+
+                  'Select a verified BLANCO product.',
+
+                  'Select a recognized BLANCO product.'
+
+              )
+
+
+              # SAVE APPLICATION
+
+              Path('app.js').write_text(js)
+
+
+              # ======================================
+              # CONNECT DATABASE TO INDEX
+              # ======================================
+
+              index = Path(
+                  'index.html'
+              ).read_text()
+
+              tag = '<script src="sinks.js"></script>'
+
+              if tag not in index:
+
+                  raise ValueError(
+                      'Missing sinks.js'
+                  )
+
+              index = index.replace(
+
+                  tag,
+
+                  tag +
+
+                  '<script src="extras.js"></script>'
+
+              )
+
+              Path('index.html').write_text(
+
+                  index.replace(
+
+                      'app.js?v=sinks1',
+
+                      'app.js?v=extras1'
+
+                  )
+
+              )
+
+
+          print(
+              'BLANCO accessories catalogue ready.'
+          )
+
+
+      - name: Validate application
+
+        run: |
+          node --check app.js
+          node --check extras.js
+
+
+      - name: Save changes on a separate branch
+
+        run: |
+          git switch -c "blanco-accessories-$GITHUB_RUN_ID"
+
+          git config user.name "github-actions[bot]"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app.js index.html extras.js
+
+          git commit -m "Add BLANCO Canada accessories and soap dispensers"
+
+          git push origin HEAD
