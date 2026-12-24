@@ -1187,22 +1187,24 @@ const expanded =
 
     // CURRENT PRINT SETTINGS
 
-     by('url').value = db.url;
+     
 
     by('price').checked = db.price;
 
+    by('hint').textContent = !p
 
-    // QR CODE INFORMATION
+        ? ''
 
-    by('hint').textContent = db.url
+        : productLink(p)
 
-        ? 'QR destination: ' +
-          db.url +
-          ' · Re-export after edits.'
+            ? 'Publish or update ' +
+              fileName(p) +
+              ' before printing.'
 
-        : 'Test QR only. Local changes are visible in this browser only. Set a catalogue URL before printing for customers.';
+            : 'No verified BLANCO page. No QR.';
 
-    // CHECK FOR PRICE UPDATES
+
+// CHECK FOR PRICE UPDATES
 
 priceAlerts();
 
@@ -1273,17 +1275,17 @@ function printCount() {
 
 // QR CODE GENERATION
 
+
 function qr(id) {
 
-    const link =
+    const link = productLink(
+        item(id)
+    );
 
-        (db.url || location.href.split(/[?#]/)[0]) +
+    if (!link) return '';
 
-        '#product=' +
 
-        id;
-
-    const q = new QR(0, 0);
+const q = new QR(0, 0);
 
     q.addData(link);
 
@@ -1647,19 +1649,20 @@ function printSet(one = false) {
 
     if (
 
-        !db.url &&
+        
+
+        rows.some(
+            p => !productLink(p)
+        ) &&
 
         !confirm(
-            'Test only. This QR is not connected to a public catalogue. Print anyway?'
+            'Some labels will print without a QR. Continue?'
         )
 
-    ) {
+    ) return;
 
-        return;
 
-    }
-
-       // GENERATE ALL REQUIRED LABEL COPIES
+// GENERATE ALL REQUIRED LABEL COPIES
 
     const labels = rows.flatMap(
 
@@ -1744,26 +1747,6 @@ by('search').oninput = () => {
 
 // CUSTOMER CATALOGUE URL
 
-function setURL() {
-
-    let u = by('url').value.trim();
-
-    if (u && !validURL(u)) {
-
-        return alert(
-            'Use an HTTPS URL without a fragment (max. 160 characters).'
-        );
-
-    }
-
-    db.url = u;
-
-    save();
-
-}
-
-
-// URL VALIDATION
 
 function validURL(u) {
 
@@ -2738,15 +2721,39 @@ function viewer(products, first) {
         }
 
 
-        // CUSTOMER PAGE HEADER
+        
 
-        add(
+        const header = add(
             'header',
-            'The Ensuite  ·  Victoria'
+            ''
         );
 
+        header.style.cssText = `
+            background: black;
+            text-align: center;
+            border-bottom: 2px solid #bd9853;
+            margin: -18px -18px 18px;
+            padding: 10px;
+        `;
 
-        // PRODUCT NOT FOUND
+        const logo = add(
+            'img',
+            '',
+            header
+        );
+
+        logo.src =
+            'TheEnsuiteLogo_WhiteOnBlack.jpg';
+
+        logo.alt = 'The Ensuite';
+
+        logo.style.cssText = `
+            width: 180px;
+            margin: 0;
+        `;
+
+
+// PRODUCT NOT FOUND
 
         if (!p) {
 
@@ -2781,7 +2788,7 @@ function viewer(products, first) {
 
         // PRODUCT INFORMATION
 
-        const sku = add('p', '');
+        const modelLabel = add('p', '');
 
         const price = add('h2', '');
 
@@ -2860,20 +2867,23 @@ if (
 
             image.alt = v.finish;
 
-            sku.textContent =
-                'Model ' + (v.model || v.sku || p.model);
+            
+
+            modelLabel.textContent =
+                'Model ' + v.model;
 
             price.textContent =
 
-                v.price === ''
+                v.price === null
 
                     ? 'Ask for pricing'
 
                     : '$' +
-                      Number(v.price).toFixed(2) +
+                      v.price.toFixed(2) +
                       ' CAD plus tax';
 
-            finish.textContent =
+
+finish.textContent =
                 'Finish · ' + v.finish;
 
             eta.textContent =
@@ -2917,52 +2927,10 @@ if (
         pick(0);
 
 
-        // PRODUCT DOCUMENTS AND VIDEOS
-
-        for (const [k, title] of [
-
-            ['spec', 'Specification sheet'],
-
-            ['guide', 'Installation guide'],
-
-            ['video', 'Product video']
-
-        ]) {
-
-            if (p[k]) {
-
-                const a = add(
-                    'a',
-                    title + ' ↗'
-                );
-
-                a.href = p[k];
-
-                a.target = '_blank';
-
-                a.rel = 'noopener noreferrer';
-
-            }
-
-        }
-
-
-        // SAMPLE PRODUCT NOTICE
-
-        if (p.id === '01') {
-
-            add(
-                'p',
-                'Sample product · Illustrative data'
-            );
-
-        }
-
+        
     }
 
     show();
-
-    window.onhashchange = show;
 
 }
 
@@ -2978,7 +2946,7 @@ function page(products, id = '') {
 
         '<html lang="en">' +
 
-        '<meta charset="utf-8">' +
+        '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">' +
 
         '<meta name="viewport" ' +
         'content="width=device-width,initial-scale=1">' +
@@ -3089,8 +3057,8 @@ function page(products, id = '') {
 
         ')(' +
 
-            JSON.stringify(products.map(withCatalogue))
-                .replace(/</g, '\\u003c') +
+            JSON.stringify(products)
+.replace(/</g, '\\u003c') +
 
             ',' +
 
@@ -3109,152 +3077,241 @@ function page(products, id = '') {
 
 // CUSTOMER PREVIEW
 
+
+
+function fileName(p) {
+
+    return 'p-' + p.id + '.html';
+
+}
+
+
+// INDIVIDUAL PRODUCT ADDRESS
+
+function productLink(p) {
+
+    if (
+        !p ||
+        !/^[a-z0-9-]+$/i.test(p.id)
+    ) {
+        return '';
+    }
+
+    const v =
+        withCatalogue(p).variants[0];
+
+    if (
+        !v.productUrl ||
+        !window.blancoPhotos?.[v.model]
+    ) {
+        return '';
+    }
+
+    return new URL(
+        fileName(p),
+        location.href
+    ).href;
+
+}
+
+
+// CUSTOMER PRODUCT INFORMATION
+
+function productPage(p) {
+
+    const product = withCatalogue(p);
+
+    const prices = new Map();
+
+
+    // READ REGISTERED SELLING PRICES
+
+    for (const row of db.items) {
+
+        if (row.section !== p.section) {
+            continue;
+        }
+
+        for (
+            const v of withCatalogue(row).variants
+        ) {
+
+            if (
+                !v.productUrl ||
+                !String(v.price ?? '').trim()
+            ) {
+                continue;
+            }
+
+            const n = Number(v.price);
+
+            if (
+                !Number.isFinite(n) ||
+                n < 0
+            ) {
+                continue;
+            }
+
+            if (!prices.has(v.model)) {
+
+                prices.set(
+                    v.model,
+                    new Set()
+                );
+
+            }
+
+            prices.get(v.model).add(n);
+
+        }
+
+    }
+
+
+    // PREPARE PUBLIC FINISHES
+
+    const variants = product.variants
+
+        .filter(
+            v => v.productUrl
+        )
+
+        .map(v => {
+
+            const values = [
+                ...(prices.get(v.model) || [])
+            ];
+
+            return {
+
+                model: v.model,
+
+                finish: v.finish,
+
+                price:
+                    values.length === 1
+                        ? values[0]
+                        : null,
+
+                image:
+                    window.blancoPhotos[v.model],
+
+                productUrl:
+                    v.productUrl
+
+            };
+
+        });
+
+
+    // EXPORT ONE PRODUCT ONLY
+
+    return page(
+
+        [
+            {
+
+                id: 'product',
+
+                brand: 'BLANCO',
+
+                name: product.name,
+
+                variants
+
+            }
+        ],
+
+        'product'
+
+    );
+
+}
+
+
+// CUSTOMER PREVIEW
+
 function customer() {
+
+    const p = item(selected);
+
+    if (!productLink(p)) {
+
+        return alert(
+            'No verified BLANCO page yet.'
+        );
+
+    }
 
     popup(
 
         'Customer view',
 
-        '<iframe title="Customer preview"></iframe>'
+        '<iframe title="Product"></iframe>'
 
     );
 
     modal.querySelector('iframe').srcdoc =
-
-        page(
-            [item(selected)],
-            selected
-        );
+        productPage(p);
 
 }
 
 
-// CUSTOMER CATALOGUE EXPORT
+// COPY INDIVIDUAL PRODUCT PAGE
 
-async function publishFile() {
+function publishFile() {
 
-    if (!db.items.length) {
+    const p = item(selected);
+
+    if (!productLink(p)) {
 
         return alert(
-            'Create a label first.'
+            'Select a verified BLANCO faucet.'
         );
 
     }
 
+    popup(
 
-    // PREPARE PRODUCT DATA
+        'Public product page',
 
-    const products = db.items.map(
+        '<p>Public prices included. Save as:</p>' +
 
-        ({
-            id,
-            brand,
-            name,
-            model,
-            spec,
-            guide,
-            video,
-            variants
-        }) => ({
+        '<b>' + fileName(p) + '</b>' +
 
-            id,
-            brand,
-            name,
-            model,
-            spec,
-            guide,
-            video,
+        '<textarea readonly style="width:100%;height:180px" onclick="this.select()"></textarea>' +
 
-            variants: variants.map(
-
-                ({
-                    finish,
-                    sku,
-                    price,
-                    eta,
-                    image
-                }) => ({
-
-                    finish,
-                    sku,
-                    price,
-                    eta,
-                    image
-
-                })
-
-            )
-
-        })
+        '<button type="button" class="dark" id="copyPage">Copy HTML</button>'
 
     );
 
+    const box =
+        modal.querySelector('textarea');
 
-    // INCLUDE SAMPLE PRODUCT IMAGES
+    box.value = productPage(p);
 
-    try {
+    by('copyPage').onclick = async () => {
 
-        for (const p of products) {
+        box.select();
 
-            for (const v of p.variants) {
+        try {
 
-                if (
-                    /^f[0-3]\.webp$/.test(v.image)
-                ) {
+            await navigator.clipboard.writeText(
+                box.value
+            );
 
-                    const r = await fetch(v.image);
+            by('copyPage').textContent =
+                'Copied';
 
-                    if (!r.ok) {
+        } catch {
 
-                        throw Error();
-
-                    }
-
-                    const blob = await r.blob();
-
-                    v.image = await new Promise(
-
-                        (resolve, reject) => {
-
-                            let reader = new FileReader();
-
-                            reader.onload = () =>
-                                resolve(reader.result);
-
-                            reader.onerror = reject;
-
-                            reader.readAsDataURL(blob);
-
-                        }
-
-                    );
-
-                }
-
-            }
+            alert(
+                'Press Ctrl+C to copy the selected HTML.'
+            );
 
         }
 
-
-        // DOWNLOAD CUSTOMER CATALOGUE
-
-        download(
-
-            'catalogue.html',
-
-            page(products),
-
-            'text/html'
-
-        );
-
-    } catch {
-
-        alert(
-            'Open the hosted editor to export sample photos, or replace the demo label first.'
-        );
-
-    }
+    };
 
 }
 
@@ -3264,36 +3321,11 @@ async function publishFile() {
 function start() {
 
     if (
-
-        location.hash.startsWith('#product=') ||
-
-        new URLSearchParams(
-            location.search
-        ).get('product') === '01'
-
+        location.hash.startsWith('#product=')
     ) {
 
-        const id =
-            location.hash.slice(9) || '01';
-
-        document.open();
-
-        document.write(
-
-            page(
-
-                db.items,
-
-                id.replace(
-                    /[^a-z0-9-]/gi,
-                    ''
-                )
-
-            )
-
-        );
-
-        document.close();
+        document.body.textContent =
+            'Please scan an updated showroom label.';
 
         return;
 
@@ -3303,7 +3335,7 @@ function start() {
 
 }
 
-// ==========================================
+
 // MANUFACTURER PRODUCT DATABASE
 // ==========================================
 
@@ -3485,7 +3517,15 @@ function withBlanco(p) {
         
 // OFFICIAL MANUFACTURER PRODUCT URL
 
-v.productUrl = family.links?.[number];
+
+
+        v.productUrl =
+            family.links?.[number];
+
+        v.image ||=
+            window.blancoPhotos?.[number] || '';
+
+    
         
     }
 
@@ -3947,7 +3987,7 @@ async function loadManufacturerCatalogue() {
         // LOAD BLANCO CANADA CATALOGUE
 
         const response = await fetch(
-            'https://raw.githubusercontent.com/SpecBuilder823/Labels-Showroom/main/blanco.json',
+            './blanco.json',
             {
                 cache: 'no-store',
                 signal: AbortSignal.timeout(8000)
