@@ -4,7 +4,57 @@ const by = (id) => document.getElementById(id);
 
 const uid = () => crypto.randomUUID();
 
-const key = 'ensuite.labels.v1';
+
+
+const room = (
+
+    new URLSearchParams(
+        location.search
+    ).get('showroom') || ''
+
+).trim().toLowerCase();
+
+
+// VALIDATE SHOWROOM CODE
+
+if (
+    room &&
+    !/^[a-z0-9-]{1,40}$/.test(room)
+) {
+
+    throw Error(
+        'Invalid showroom code'
+    );
+
+}
+
+
+// SEPARATE LOCAL SHOWROOM DATA
+
+const key =
+
+    'ensuite.labels.v1' +
+
+    (room ? '.' + room : '');
+
+
+// DISPLAY SHOWROOM NAME
+
+if (room) {
+
+    const title =
+        document.createElement('strong');
+
+    title.textContent =
+        room.toUpperCase();
+
+    document.querySelector(
+        'header .brand'
+    ).after(title);
+
+}
+
+
 
 const esc = (x) =>
     String(x ?? '').replace(
@@ -1455,7 +1505,7 @@ function card(p) {
 
     const finishType =
 
-        /sink|precis/i.test(p.name)
+        p.sink || /sink|precis/i.test(p.name)
 
             ? 'colours'
 
@@ -2837,7 +2887,7 @@ link.style.display = 'none';
 
 if (
     v.productUrl?.startsWith(
-        'https://www.blanco.com/can-en/faucets/'
+        'https://www.blanco.com/can-en/faucets/') || v.productUrl?.startsWith('https://www.blanco.com/can-en/sinks/'
     )
 ) {
 
@@ -3081,7 +3131,7 @@ function page(products, id = '') {
 
 function fileName(p) {
 
-    return 'p-' + p.id + '.html';
+    return 'p-' + (room ? room + '-' : '') + p.id + '.html';
 
 }
 
@@ -3266,7 +3316,7 @@ function publishFile() {
     if (!productLink(p)) {
 
         return alert(
-            'Select a verified BLANCO faucet.'
+            'Select a verified BLANCO product.'
         );
 
     }
@@ -3394,6 +3444,27 @@ const blanco = [
 // ==========================================
 // AUTOMATIC BLANCO PRODUCT IDENTIFICATION
 // ==========================================
+
+
+// BLANCO CANADA SINK CATALOGUE
+
+blanco.unshift(
+    ...(window.sinkGroups || [])
+);
+
+
+// ADDITIONAL SINK COLOURS
+
+Object.assign(finishColours, {
+
+    'ceramic white': '#FAFAF8',
+
+    'mystic black': '#252525',
+
+    'cloud white': '#F7F7F5'
+
+});
+
 
 function withBlanco(p) {
 
@@ -3538,7 +3609,7 @@ function withBlanco(p) {
 
         brand: 'BLANCO',
 
-        name: family.name,
+        name: family.name, sink: family.sink,
 
         variants
 
