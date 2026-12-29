@@ -1,0 +1,351 @@
+name: KOHLER Canada - Catalogue Discovery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  discover:
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+
+    steps:
+
+      - name: Prepare Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+
+      - name: Install browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+
+      - name: Discover KOHLER Canada products
+        shell: python
+        run: |
+          import os
+          import re
+
+          from urllib.parse import urlsplit, parse_qs
+          from playwright.sync_api import sync_playwright
+
+
+          # ==========================================
+          # KOHLER CANADA ONLY
+          # ==========================================
+
+          root = (
+              'https://www.kohler.ca/en/products/'
+              'bathroom-faucets/'
+              'shop-bathroom-sink-faucets'
+          )
+
+          selector = (
+              'a[href*="/shop-bathroom-sink-faucets/"]'
+          )
+
+          products = {}
+
+
+          # ==========================================
+          # OPEN CANADIAN CATALOGUE
+          # ==========================================
+
+          with sync_playwright() as pw:
+
+              browser = pw.chromium.launch()
+
+              page = browser.new_page(
+                  locale='en-CA'
+              )
+
+              page.goto(
+                  root,
+                  wait_until='domcontentloaded',
+                  timeout=90000
+              )
+
+              page.wait_for_selector(
+                  selector,
+                  state='attached',
+                  timeout=45000
+              )
+
+
+              # VALIDATE CANADIAN WEBSITE
+
+              if page.url.rstrip('/') != root:
+
+                  raise ValueError(
+                      'Unexpected category: ' + page.url
+                  )
+
+
+              # READ TOTAL PRODUCTS
+
+              text = page.locator(
+                  'body'
+              ).inner_text()
+
+              match = re.search(
+                  r'(\d+)\s+Results',
+                  text,
+                  re.I
+              )
+
+              if not match:
+
+                  raise ValueError(
+                      'Product count not found.'
+                  )
+
+              total = int(match[1])
+
+              print(
+                  'Official product count:',
+                  total
+              )
+
+
+              # ======================================
+              # LOAD ALL PRODUCT PAGES
+              # ======================================
+
+              for step in range(20):
+
+                  links = page.locator(selector)
+
+                  before = links.count()
+
+
+                  # READ PRODUCT LINKS
+
+                  for url in links.evaluate_all(
+                      'a => a.map(x => x.href)'
+                  ):
+
+
+                      # ACCEPT KOHLER CANADA ONLY
+
+                      if not url.startswith(root + '/'):
+
+                          continue
+
+
+                      # EXTRACT MANUFACTURER MODEL
+
+                      parts = urlsplit(url)
+
+                      sku = parse_qs(
+                          parts.query
+                      ).get(
+                          'skuId',
+                          ['']
+                      )[0].upper()
+
+
+                      # NORMALIZE M3 MODEL
+
+                      code = sku.removeprefix('K-')
+
+
+                      # VALIDATE MODEL NUMBER
+
+                      if re.fullmatch(
+
+                          r'[A-Z0-9]+(?:-[A-Z0-9]+)+',
+
+                          code
+
+                      ):
+
+                          products[parts.path] = code
+
+
+                  # PROGRESS REPORT
+
+                  print(
+
+                      'Found',
+
+                      len(products),
+
+                      'of',
+
+                      total
+
+                  )
+
+
+                  # STOP WHEN COMPLETE
+
+                  if len(products) >= total:
+
+                      break
+
+
+                  # LOAD MORE PRODUCTS
+
+                  more = page.get_by_text(
+
+                      'Load More',
+
+                      exact=True
+
+                  )
+
+                  more.first.evaluate(
+
+                      'el => el.click()',
+
+                      timeout=15000
+
+                  )
+
+
+                  # WAIT FOR NEW PRODUCTS
+
+                  page.wait_for_function(
+
+                      '([s,n]) => document.querySelectorAll(s).length > n',
+
+                      arg=[selector, before],
+
+                      timeout=45000
+
+                  )
+
+                  page.wait_for_timeout(1500)
+
+
+              browser.close()
+
+
+          # ==========================================
+          # VALIDATE CATALOGUE
+          # ==========================================
+
+          if not total or len(products) != total:
+
+              raise ValueError(
+
+                  'Incomplete catalogue: ' +
+
+                  str(len(products)) +
+
+                  ' of ' +
+
+                  str(total)
+
+              )
+
+
+          # ==========================================
+          # GENERATE GITHUB REPORT
+          # ==========================================
+
+          with open(
+
+              os.environ['GITHUB_STEP_SUMMARY'],
+
+              'w'
+
+          ) as report:
+
+              print(
+
+                  '# KOHLER Canada',
+
+                  file=report
+
+              )
+
+              print(
+
+                  '## Bathroom Sink Faucets',
+
+                  file=report
+
+              )
+
+              print(
+
+                  'Official product count:',
+
+                  total,
+
+                  file=report
+
+              )
+
+              print(
+
+                  '\nProducts identified:',
+
+                  len(products),
+
+                  file=report
+
+              )
+
+              print(
+
+                  '\nMarket: Canada',
+
+                  file=report
+
+              )
+
+              print(
+
+                  '\n| M3 Model | KOHLER Canada |',
+
+                  file=report
+
+              )
+
+              print(
+
+                  '|---|---|',
+
+                  file=report
+
+              )
+
+
+              # PRODUCT LIST
+
+              for path, code in sorted(
+                  products.items()
+              ):
+
+                  url = (
+
+                      'https://www.kohler.ca' +
+
+                      path +
+
+                      '?skuId=' +
+
+                      code
+
+                  )
+
+                  print(
+
+                      f'| {code} | [K-{code}]({url}) |',
+
+                      file=report
+
+                  )
+
+
+          print('KOHLER Canada discovery completed.')
