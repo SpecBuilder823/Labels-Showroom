@@ -18,7 +18,7 @@ jobs:
     steps:
 
       - name: Load showroom application
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Build BLANCO accessories catalogue
         shell: python
@@ -144,6 +144,83 @@ jobs:
                   )
 
 
+                    # ==========================================
+          # AUTOMATIC BLANCO CANADA GRID DISCOVERY
+          # ==========================================
+
+          from urllib.request import Request
+
+          request = Request(
+              root + 'api/shop/products/flat/classification_grid',
+
+              data=json.dumps({
+                  'locale': 'en-CA',
+                  'offset': 0,
+                  'filter': {},
+                  'sort': 'name',
+                  'results': True,
+                  'limit': 100,
+                  'type': ''
+              }).encode(),
+
+              headers={
+                  'Content-Type': 'application/json'
+              }
+          )
+
+          with urlopen(
+              request,
+              timeout=45
+          ) as response:
+
+              listing = json.load(response)
+
+
+          # EXTRACT PRODUCT LINKS
+
+          grid_paths = {
+              row['product']['url']
+              for row in listing['result']
+          }
+
+
+          # VALIDATE CATALOGUE
+
+          if (
+              len(grid_paths) != listing['total']
+              or len(grid_paths) < 88
+          ):
+
+              raise ValueError(
+                  'Incomplete grid list'
+              )
+
+
+          # VALIDATE OFFICIAL URLS
+
+          for path in grid_paths:
+
+              if not re.fullmatch(
+                  r'accessories/grids/[^/]+/[0-9]{6}',
+                  path
+              ):
+
+                  raise ValueError(
+                      'Invalid grid link'
+                  )
+
+
+          # ADD DISCOVERED PRODUCTS
+
+          paths.update(grid_paths)
+
+          print(
+              'BLANCO grids:',
+              len(grid_paths)
+          )
+
+
+          
           # ==========================================
           # SOAP DISPENSER COLLECTIONS
           # ==========================================
