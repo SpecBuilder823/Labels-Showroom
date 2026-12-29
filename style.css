@@ -1784,3 +1784,89 @@ dialog .dark:hover {
     color: #E4C58A;
 
 }
+
+/* MANUFACTURER MANAGER */
+
+[data-product] {
+    padding: 18px 0;
+    margin: 0;
+    border-top: 1px solid #e5dfd3;
+}
+
+[data-product] > b {
+    font-size: 15px;
+    color: #171717;
+}
+
+[data-product] p {
+    margin: 7px 0;
+    font-size: 12px;
+}
+
+[data-product] .grid {
+    gap: 14px;
+}
+
+[data-product] input[type="text"] {
+    background: #faf9f6;
+    border: 1px solid #dedbd4;
+    padding: 11px;
+}
+
+[data-product] .check {
+    margin: 4px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #896623;
+}
+
+[data-product] .check input {
+    accent-color: #171717;
+}
+
+[data-product] .check:has(input:checked) {
+    color: #171717;
+}
+
+[data-product] .check:has(input:checked) span {
+    background: #f1e5ce;
+    padding: 5px 10px;
+    border-radius: 5px;
+}
+
+[data-product] .check:has(input:disabled) {
+    color: #896623;
+}
+
+dialog:has([data-product]) {
+    width: min(720px, 96vw);
+}
+
+dialog:has([data-product]) summary {
+    padding: 10px 0;
+    font-size: 15px;
+}
+
+dialog:has([data-product]) .controls {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding: 15px 0;
+    border-top: 1px solid #e5dfd3;
+}
+
+dialog:has([data-product]) .dark {
+    background: #151515;
+    color: #e4c58a;
+    width: 100%;
+    padding: 14px;
+}
+
+@media (max-width: 600px) {
+
+    [data-product] .grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+}
