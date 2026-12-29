@@ -2735,7 +2735,7 @@ function priceAlerts() {
 
     history.textContent = 'Price history';
 
-    history.disabled = !shown.some(
+    history.disabled = !db.items.some(
 
         p => p.priceLog?.length
 
@@ -2750,62 +2750,358 @@ function priceAlerts() {
 
 function showPriceLog() {
 
-    const entries = shown.flatMap(
+    // ==========================================
+    // READ PRICE HISTORY
+    // ==========================================
 
-        p => (p.priceLog || []).map(
+    const entries = db.items.flatMap(
 
-            e => ({ p, e })
+        p => (p.priceLog || []).map(e => {
 
-        )
+            const date = new Date(e.date);
+
+            const day = new Date(
+
+                date.getTime() -
+
+                date.getTimezoneOffset() * 60000
+
+            ).toISOString().slice(0, 10);
+
+            return {
+
+                p,
+
+                e,
+
+                date,
+
+                day,
+
+                brand:
+                    p.brand.trim().toUpperCase() ||
+                    'UNSPECIFIED'
+
+            };
+
+        })
 
     ).sort(
 
-        (a, b) =>
-
-            Date.parse(b.e.date) -
-
-            Date.parse(a.e.date)
+        (a, b) => b.date - a.date
 
     );
 
 
-    // DISPLAY HISTORICAL PRICE CHANGES
+    // ==========================================
+    // PRICE HISTORY WINDOW
+    // ==========================================
 
     popup(
 
         'Price history',
 
-        entries.map(({ p, e }) => `
+        `
 
-            <p>
+        <div class="grid">
 
-                <b>${esc(p.model)}</b>
+            <label>
 
-                · SKU ${esc(e.sku)}
+                From
 
-                · ${esc(sec(p.section)?.name)}
+                <input
+                    type="date"
+                    id="logFrom"
+                >
 
-                <br>
+            </label>
 
-                ${new Date(
-                    e.date
-                ).toLocaleString('en-CA')}
+            <label>
 
-                <br>
+                To
 
-                ${money(e.old)}
+                <input
+                    type="date"
+                    id="logTo"
+                >
 
-                →
+            </label>
 
-                ${money(e.price)}
+            <label>
 
-                · ${priceDelta(e.old, e.price)}
+                Brand
 
-            </p>
+                <select id="logBrand">
 
-        `).join('')
+                    <option value="">
+                        All brands
+                    </option>
+
+                </select>
+
+            </label>
+
+            <label>
+
+                Section
+
+                <select id="logSection">
+
+                    <option value="">
+                        All sections
+                    </option>
+
+                </select>
+
+            </label>
+
+        </div>
+
+
+        <div class="row">
+
+            <b
+                id="logCount"
+                aria-live="polite"
+            ></b>
+
+            <button
+                type="button"
+                id="logClear"
+            >
+
+                Clear filters
+
+            </button>
+
+        </div>
+
+
+        <div id="logResults"></div>
+
+        `
 
     );
+
+
+    // ==========================================
+    // FILTER ELEMENTS
+    // ==========================================
+
+    const from = by('logFrom');
+
+    const to = by('logTo');
+
+    const brand = by('logBrand');
+
+    const section = by('logSection');
+
+
+    // AVAILABLE BRANDS
+
+    for (
+
+        const name of [
+
+            ...new Set(
+
+                entries.map(x => x.brand)
+
+            )
+
+        ].sort()
+
+    ) {
+
+        brand.add(
+
+            new Option(name, name)
+
+        );
+
+    }
+
+
+    // AVAILABLE SECTIONS
+
+    for (const s of db.sections) {
+
+        section.add(
+
+            new Option(s.name, s.id)
+
+        );
+
+    }
+
+
+    // USE CURRENT SECTION
+
+    section.value = filter || '';
+
+
+    // ==========================================
+    // REFRESH FILTERED RESULTS
+    // ==========================================
+
+    function refresh() {
+
+        const count = by('logCount');
+
+        const results = by('logResults');
+
+
+        // VALIDATE DATE RANGE
+
+        if (
+
+            from.value &&
+
+            to.value &&
+
+            from.value > to.value
+
+        ) {
+
+            count.textContent =
+                'Check the date range.';
+
+            results.replaceChildren();
+
+            return;
+
+        }
+
+
+        // APPLY FILTERS
+
+        const matches = entries.filter(
+
+            x =>
+
+                (!from.value ||
+                    x.day >= from.value) &&
+
+                (!to.value ||
+                    x.day <= to.value) &&
+
+                (!brand.value ||
+                    x.brand === brand.value) &&
+
+                (!section.value ||
+                    x.p.section === section.value)
+
+        );
+
+
+        // UPDATE RESULT COUNTER
+
+        count.textContent =
+
+            matches.length === 1
+
+                ? '1 change'
+
+                : matches.length + ' changes';
+
+
+        // DISPLAY PRICE HISTORY
+
+        results.innerHTML = matches.map(
+
+            ({ p, e, date, brand }) => `
+
+                <p>
+
+                    <b>
+
+                        ${esc(brand)}
+
+                        · ${esc(p.model)}
+
+                    </b>
+
+                    · SKU ${esc(e.sku)}
+
+                    <br>
+
+                    ${esc(sec(p.section)?.name)}
+
+                    · ${date.toLocaleString('en-CA')}
+
+                    <br>
+
+                    ${money(e.old)}
+
+                    →
+
+                    ${money(e.price)}
+
+                    <b>
+
+                        · ${priceDelta(
+                            e.old,
+                            e.price
+                        )}
+
+                    </b>
+
+                </p>
+
+            `
+
+        ).join('') ||
+
+        '<p>No changes match these filters.</p>';
+
+    }
+
+
+    // ==========================================
+    // AUTOMATIC FILTER UPDATES
+    // ==========================================
+
+    for (
+
+        const input of [
+
+            from,
+
+            to,
+
+            brand,
+
+            section
+
+        ]
+
+    ) {
+
+        input.onchange = refresh;
+
+    }
+
+
+    // CLEAR ALL FILTERS
+
+    by('logClear').onclick = () => {
+
+        from.value = '';
+
+        to.value = '';
+
+        brand.value = '';
+
+        section.value = '';
+
+        refresh();
+
+    };
+
+
+    // INITIAL RESULTS
+
+    refresh();
 
 }
 
