@@ -5759,3 +5759,287 @@ function returnToReview() {
         .click();
 
 }
+
+// ==========================================
+// KOHLER CANADA CATALOGUE REPORT
+// ==========================================
+
+function kohlerReport() {
+
+    closeSettings();
+
+    const ready = new Set();
+
+    const missing = new Set();
+
+    const review = [];
+
+
+    // CHECK ALL SHOWROOM PRODUCTS
+
+    for (const p of db.items) {
+
+        if (
+
+            p.brand.trim().toUpperCase() !== 'KOHLER'
+
+        ) continue;
+
+
+        // NORMALIZE M3 MODEL NUMBERS
+
+        const model = p.model
+            .trim()
+            .toUpperCase()
+            .replace(/^K-?((?:T)?\d)/, '$1');
+
+
+        // VALIDATE MODEL FORMAT
+
+        if (
+
+            !/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(model)
+
+        ) {
+
+            review.push([
+
+                p,
+
+                'Check model number'
+
+            ]);
+
+            continue;
+
+        }
+
+
+        // CHECK EXISTING CATALOGUE
+
+        const v = withCatalogue(p).variants[0];
+
+        if (
+
+            v.productUrl?.startsWith(
+
+                'https://www.kohler.ca/en/products/'
+
+            )
+
+        ) {
+
+            ready.add(model);
+
+            continue;
+
+        }
+
+
+        // CHECK POSSIBLE FINISH CONFLICT
+
+        const test = withCatalogue({
+
+            ...p,
+
+            variants: [
+                {
+                    finish: ''
+                }
+            ]
+
+        });
+
+
+        if (test.variants[0].productUrl) {
+
+            review.push([
+
+                p,
+
+                'Check finish'
+
+            ]);
+
+        } else {
+
+            missing.add(model);
+
+        }
+
+    }
+
+
+    // ==========================================
+    // REPORT WINDOW
+    // ==========================================
+
+    popup(
+
+        'KOHLER Canada',
+
+        `
+
+        <p>
+
+            Warehouse ${esc(warehouse.id)}
+
+            · All sections
+
+        </p>
+
+
+        <b>
+
+            Matched models: ${ready.size}
+
+        </b>
+
+
+        <p>
+
+            Missing from local catalogue:
+
+            ${missing.size}
+
+        </p>
+
+
+        ${missing.size ? `
+
+            <textarea
+
+                id="kohlerList"
+
+                readonly
+
+                rows="7"
+
+                style="width:100%;padding:12px"
+
+            >${esc(
+                [...missing].sort().join('\n')
+            )}</textarea>
+
+
+            <button
+
+                type="button"
+
+                class="dark"
+
+                id="copyKohler"
+
+            >
+
+                Copy missing models
+
+            </button>
+
+        ` : ''}
+
+
+        <details ${review.length ? 'open' : ''}>
+
+            <summary>
+
+                Labels to review (${review.length})
+
+            </summary>
+
+
+            ${review.map(([p, reason]) => `
+
+                <div class="row">
+
+                    <p>
+
+                        <b>
+
+                            ${esc(p.model || p.name)}
+
+                        </b>
+
+                        · ${esc(sec(p.section)?.name)}
+
+                        <br>
+
+                        ${reason}
+
+                    </p>
+
+
+                    <button
+
+                        type="button"
+
+                        value="${esc(p.id)}"
+
+                        onclick="modal.close(); edit(this.value)"
+
+                    >
+
+                        Edit
+
+                    </button>
+
+                </div>
+
+            `).join('')}
+
+        </details>
+
+        `
+
+    );
+
+
+    // ==========================================
+    // COPY MISSING MANUFACTURER MODELS
+    // ==========================================
+
+    if (missing.size) {
+
+        by('copyKohler').onclick = async () => {
+
+            const list = by('kohlerList');
+
+            try {
+
+                await navigator.clipboard.writeText(
+                    list.value
+                );
+
+                by('copyKohler').textContent =
+                    'Copied';
+
+            } catch {
+
+                list.select();
+
+                alert(
+                    'Press Ctrl+C or Command+C to copy.'
+                );
+
+            }
+
+        };
+
+    }
+
+}
+
+
+// ==========================================
+// ADD REPORT TO SETTINGS
+// ==========================================
+
+const kohlerButton =
+    document.createElement('button');
+
+kohlerButton.textContent =
+    'KOHLER Canada report';
+
+kohlerButton.onclick = kohlerReport;
+
+info.after(kohlerButton);
