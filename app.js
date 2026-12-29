@@ -6043,3 +6043,427 @@ kohlerButton.textContent =
 kohlerButton.onclick = kohlerReport;
 
 info.after(kohlerButton);
+
+// ==========================================
+// PRODUCT DATABASE SETTINGS
+// ==========================================
+
+function databaseMenu(text, action) {
+
+    const b = document.createElement('button');
+
+    b.textContent = text;
+
+    b.onclick = () => {
+
+        closeSettings();
+
+        action();
+
+    };
+
+    kohlerButton.before(b);
+
+}
+
+
+// ==========================================
+// MULTIPLE M3 EXCEL IMPORT
+// ==========================================
+
+databaseMenu('Import product database', () => {
+
+    const input = document.createElement('input');
+
+    input.type = 'file';
+
+    input.accept = '.xlsx';
+
+    input.multiple = true;
+
+
+    input.onchange = async () => {
+
+        const files = [];
+
+        const errors = [];
+
+
+        // READ ALL SELECTED FILES
+
+        for (const file of input.files) {
+
+            try {
+
+                const rows = await readM3(file);
+
+
+                // IDENTIFY FILE NAME
+
+                const title = file.name.replace(
+                    /\.xlsx$/i,
+                    ''
+                );
+
+
+                // AUTOMATIC BRAND DETECTION
+
+                const brand = title.match(
+
+                    /^(Riobel[ -]?Pro|Kohler|Blanco|Delta|Brizo|Riobel|Toto|Moen|Hansgrohe|Fiora|Maax|Acritec)\b/i
+
+                )?.[0] || '';
+
+
+                // PREPARE PRODUCT INFORMATION
+
+                files.push({
+
+                    file: file.name,
+
+                    brand,
+
+                    rows: rows.map(r => ({
+
+                        ...r,
+
+                        model: r.name.split(/\s+/)[0]
+
+                    }))
+
+                });
+
+
+            } catch (e) {
+
+                errors.push(
+
+                    file.name +
+
+                    ' — ' +
+
+                    e.message
+
+                );
+
+            }
+
+        }
+
+
+        // REPORT IMPORT ERRORS
+
+        if (errors.length) {
+
+            alert(errors.join('\n'));
+
+        }
+
+
+        // OPEN PRODUCT REVIEW
+
+        if (files.length) {
+
+            manufacturerManager(files);
+
+        }
+
+    };
+
+
+    input.click();
+
+});
+
+
+// ==========================================
+// MANUFACTURER MANAGER SETTINGS
+// ==========================================
+
+databaseMenu(
+
+    'Manufacturer Manager',
+
+    () => manufacturerManager()
+
+);
+
+
+// ==========================================
+// MANUFACTURER MANAGER
+// ==========================================
+
+function manufacturerManager(incoming = []) {
+
+    const saved = db.productFiles || [];
+
+    const keyOf = f => f.file.toLowerCase();
+
+    const map = new Map(
+
+        saved.map(f => [keyOf(f), f])
+
+    );
+
+    const replaced = [];
+
+
+    // IDENTIFY EXISTING FILES
+
+    for (const f of incoming) {
+
+        if (map.has(keyOf(f))) {
+
+            replaced.push(f.file);
+
+        }
+
+        map.set(keyOf(f), f);
+
+    }
+
+
+    const files = [...map.values()];
+
+
+    // EMPTY DATABASE
+
+    if (!files.length) {
+
+        return alert(
+
+            'Use Import product database first.'
+
+        );
+
+    }
+
+
+    // ======================================
+    // PRODUCT DATABASE REVIEW
+    // ======================================
+
+    popup(
+
+        'Manufacturer Manager',
+
+        `
+
+        <p>
+
+            Warehouse ${esc(warehouse.id)}
+
+            · ${files.length} files
+
+        </p>
+
+        <p>
+
+            Review before saving.
+            Display labels stay unchanged.
+
+        </p>
+
+
+        ${replaced.length
+
+            ? '<p>Replacing saved files: ' +
+
+                esc(replaced.join(', ')) +
+
+                '</p>'
+
+            : ''
+
+        }
+
+
+        ${files.map((f, i) => `
+
+            <details>
+
+                <summary>
+
+                    ${esc(f.file)}
+
+                    · ${f.rows.length} SKUs
+
+                </summary>
+
+
+                ${field(
+
+                    'brand' + i,
+
+                    'Brand',
+
+                    f.brand,
+
+                    true,
+
+                    60
+
+                )}
+
+
+                ${f.rows.map((r, j) => `
+
+                    <p>
+
+                        SKU ${esc(r.sku)}
+
+                        · ${money(r.price)}
+
+                        · Qty ${r.count}
+
+                        <br>
+
+                        ${esc(r.name)}
+
+                    </p>
+
+
+                    ${field(
+
+                        'model' + i + '_' + j,
+
+                        'Model',
+
+                        r.model,
+
+                        true,
+
+                        80
+
+                    )}
+
+                `).join('')}
+
+            </details>
+
+        `).join('')}
+
+
+        <button
+            class="dark"
+            style="margin-top:16px"
+        >
+
+            Save database
+
+        </button>
+
+        `,
+
+
+        // ======================================
+        // SAVE PRODUCT DATABASE
+        // ======================================
+
+        form => {
+
+            const productFiles = files.map(
+
+                (f, i) => ({
+
+                    ...f,
+
+                    brand: form.get(
+                        'brand' + i
+                    ).trim(),
+
+                    rows: f.rows.map(
+
+                        (r, j) => ({
+
+                            ...r,
+
+                            model: form.get(
+
+                                'model' + i + '_' + j
+
+                            ).trim()
+
+                        })
+
+                    )
+
+                })
+
+            );
+
+
+            // CONFIRM FILE REPLACEMENT
+
+            if (
+
+                replaced.length &&
+
+                !confirm(
+
+                    'Replace the listed files and their previous model corrections?'
+
+                )
+
+            ) {
+
+                return false;
+
+            }
+
+
+            // SAVE WITHOUT MODIFYING LABELS
+
+            try {
+
+                workspace.save({
+
+                    ...db,
+
+                    productFiles
+
+                });
+
+                db.productFiles = productFiles;
+
+            } catch {
+
+                alert(
+
+                    'Could not save. Check browser storage.'
+
+                );
+
+                return false;
+
+            }
+
+        }
+
+    );
+
+
+    // OPEN SECTION WITH MISSING INFORMATION
+
+    modal.querySelector('form').addEventListener(
+
+        'invalid',
+
+        e => {
+
+            const section =
+                e.target.closest('details');
+
+            if (section) {
+
+                section.open = true;
+
+            }
+
+        },
+
+        true
+
+    );
+
+}
