@@ -1344,3 +1344,70 @@ iframe {
     }
 
 }
+
+/* ==========================================
+   UNIFIED BUTTON COLOURS
+========================================== */
+
+/* BLACK BUTTONS WITH GOLD TEXT */
+
+.dark,
+#preview .dark,
+.price-alert button,
+main > .row:first-child button,
+dialog .dark {
+
+    background: #151515;
+    color: #E4C58A;
+    border: 1px solid #151515;
+
+}
+
+/* BLACK BUTTONS HOVER */
+
+.dark:hover,
+#preview .dark:hover,
+.price-alert button:hover,
+main > .row:first-child button:hover,
+dialog .dark:hover {
+
+    background: #332A1C;
+    color: #E4C58A;
+    border-color: #B58D4A;
+
+}
+
+/* WHITE BUTTONS WITH BLACK TEXT */
+
+#priceLogButton,
+#print,
+#preview .controls button:not(.dark) {
+
+    background: #FFFFFF;
+    color: #171717;
+    border: 1px solid #DEDBD4;
+
+}
+
+/* WHITE BUTTONS HOVER */
+
+#priceLogButton:hover,
+#print:hover,
+#preview .controls button:not(.dark):hover {
+
+    background: #F8F3E9;
+    color: #171717;
+    border-color: #B58D4A;
+
+}
+
+/* PRICE HISTORY DISABLED STATE */
+
+#priceLogButton:disabled {
+
+    background: #FFFFFF;
+    color: #171717;
+    opacity: 1;
+    cursor: default;
+
+}
