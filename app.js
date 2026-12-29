@@ -6,54 +6,192 @@ const uid = () => crypto.randomUUID();
 
 
 
-const room = (
+// ==========================================
+// EMCO WAREHOUSE CONFIGURATION
+// ==========================================
+
+const warehouse = Object.freeze({
+
+    id: '823',
+
+    city: 'Victoria, BC',
+
+    storageKey: 'ensuite.labels.v1'
+
+});
+
+
+// PRESERVE EXISTING QR FILE NAMES
+
+const room = '';
+
+
+// DISABLE SHOWROOM SWITCHING BY URL
+
+if (
 
     new URLSearchParams(
         location.search
-    ).get('showroom') || ''
+    ).has('showroom')
 
-).trim().toLowerCase();
-
-
-// VALIDATE SHOWROOM CODE
-
-if (
-    room &&
-    !/^[a-z0-9-]{1,40}$/.test(room)
 ) {
 
-    throw Error(
-        'Invalid showroom code'
+    const link = document.createElement('a');
+
+    link.href = location.pathname;
+
+    link.textContent =
+        'Open Victoria · Warehouse 823';
+
+    document.body.replaceChildren(link);
+
+    throw new Error(
+        'Showroom links are disabled.'
     );
 
 }
 
 
-// SEPARATE LOCAL SHOWROOM DATA
+// ==========================================
+// WAREHOUSE HEADER
+// ==========================================
 
-const key =
+const badge = document.createElement('strong');
 
-    'ensuite.labels.v1' +
+badge.textContent =
 
-    (room ? '.' + room : '');
+    warehouse.city +
+
+    ' · ' +
+
+    warehouse.id;
+
+badge.style.cssText = `
+
+    color: #E4C58A;
+
+    font-size: 13px;
+
+`;
+
+document.querySelector(
+    'header .brand'
+).after(badge);
 
 
-// DISPLAY SHOWROOM NAME
+// ==========================================
+// WAREHOUSE SETTINGS
+// ==========================================
 
-if (room) {
+const info = document.createElement('button');
 
-    const title =
-        document.createElement('strong');
+info.textContent = 'Warehouse settings';
 
-    title.textContent =
-        room.toUpperCase();
+info.onclick = () => {
 
-    document.querySelector(
-        'header .brand'
-    ).after(title);
+    closeSettings();
 
-}
+    popup(
 
+        'Warehouse settings',
+
+        `
+
+        <b>The Ensuite · ${warehouse.city}</b>
+
+        <p>
+            Warehouse code: ${warehouse.id}
+        </p>
+
+        <p>
+            Pricing source: M3 Excel import
+        </p>
+
+        <p>
+            Storage: This browser only
+        </p>
+
+        <p>
+            Team sync: Not connected
+        </p>
+
+        `
+
+    );
+
+};
+
+by('settingsMenu')
+    .firstElementChild
+    .after(info);
+
+
+// ==========================================
+// WAREHOUSE DATA STORAGE
+// ==========================================
+
+const workspace = {
+
+    load() {
+
+        const raw = localStorage.getItem(
+
+            warehouse.storageKey
+
+        );
+
+        const data = raw
+
+            ? JSON.parse(raw)
+
+            : structuredClone(initial);
+
+
+        // VALIDATE WAREHOUSE
+
+        if (
+
+            'warehouseId' in data &&
+
+            data.warehouseId !== warehouse.id
+
+        ) {
+
+            document.body.textContent =
+
+                'Warehouse mismatch. Data unchanged.';
+
+            throw new Error(
+                'Warehouse mismatch'
+            );
+
+        }
+
+
+        // IDENTIFY CURRENT WAREHOUSE
+
+        data.warehouseId = warehouse.id;
+
+        return data;
+
+    },
+
+
+    // SAVE WAREHOUSE DATA
+
+    save(data) {
+
+        localStorage.setItem(
+
+            warehouse.storageKey,
+
+            JSON.stringify(data)
+
+        );
+
+    }
+
+};
 
 
 const esc = (x) =>
@@ -152,9 +290,7 @@ const initial = {
 
 // WORKSPACE STATE
 
-let db =
-    JSON.parse(localStorage.getItem(key) || 'null') ||
-    structuredClone(initial);
+let db = workspace.load();
 
 let filter = '';
 
@@ -196,10 +332,7 @@ function save() {
 
     try {
 
-        localStorage.setItem(
-            key,
-            JSON.stringify(db)
-        );
+        workspace.save(db);
 
     } catch {
 
@@ -3408,7 +3541,7 @@ function backup() {
 
     download(
 
-        'Ensuite-labels.json',
+        'Ensuite-' + warehouse.id + '-labels.json',
 
         JSON.stringify(db, null, 2),
 
@@ -3543,7 +3676,48 @@ by('file').onchange = async (e) => {
             throw Error();
 
         }
+// VALIDATE BACKUP WAREHOUSE
 
+if (
+
+    'warehouseId' in b &&
+
+    b.warehouseId !== warehouse.id
+
+) {
+
+    return alert(
+
+        'This backup belongs to another warehouse.'
+
+    );
+
+}
+
+
+// SUPPORT EXISTING BACKUPS
+
+if (
+
+    !('warehouseId' in b) &&
+
+    !confirm(
+
+        'No warehouse code. Is this a Victoria 823 backup?'
+
+    )
+
+) {
+
+    return;
+
+}
+
+
+// ASSIGN CURRENT WAREHOUSE
+
+b.warehouseId = warehouse.id;
+        
         if (
 
             confirm(
