@@ -2371,26 +2371,71 @@ async function importM3(file) {
 // AUTOMATIC PRICE CHANGE DETECTION
 // ==========================================
 
+// ==========================================
+// PRICE VARIATION CALCULATOR
+// ==========================================
+
+function priceDelta(a, b) {
+
+    const from = Math.round(Number(a) * 100);
+
+    const diff =
+        Math.round(Number(b) * 100) - from;
+
+    const sign = diff > 0 ? '+' : '';
+
+    const pct = from
+        ? sign + (100 * diff / from).toFixed(2) + '%'
+        : 'N/A';
+
+    return (
+        sign +
+        money(diff / 100) +
+        ' (' + pct + ')'
+    );
+
+}
+
+
+// ==========================================
+// AUTOMATIC PRICE CHANGE DETECTION
+// ==========================================
+
 function updateM3Price(p, price) {
 
     const v = p.variants[0];
 
+    const old = v.price;
 
-    // COMPARE EXISTING AND NEW PRICES
+
+    // DETECT PRICE CHANGES
 
     if (
 
-        v.price != null &&
+        String(old ?? '').trim() &&
 
-        v.price !== '' &&
-
-        Number(v.price) !== Number(price)
+        Number(old) !== Number(price)
 
     ) {
 
-        // KEEP ORIGINAL PRICE UNTIL REPRINTED
+        // KEEP LAST PRINTED PRICE
 
-        p.previousPrice ??= v.price;
+        p.previousPrice ??= old;
+
+
+        // SAVE PRICE HISTORY
+
+        (p.priceLog ??= []).push({
+
+            date: new Date().toISOString(),
+
+            sku: v.sku,
+
+            old,
+
+            price
+
+        });
 
     }
 
@@ -2400,7 +2445,7 @@ function updateM3Price(p, price) {
     v.price = price;
 
 
-    // REMOVE ALERT IF PRICE RETURNS TO ORIGINAL
+    // REMOVE ALERT IF ORIGINAL PRICE RETURNS
 
     if (
 
@@ -2416,55 +2461,194 @@ function updateM3Price(p, price) {
 
 
 // ==========================================
-// DISPLAY PRICE CHANGE NOTIFICATIONS
+// PRICE CHANGE NOTIFICATIONS
 // ==========================================
 
 function priceAlerts() {
 
-    const pending = shown.filter(
+    const rows = shown.filter(
 
         p => p.previousPrice != null
 
     );
 
+
+    // TOTAL LABELS TO REPRINT
+
+    const qty = rows.reduce(
+
+        (sum, p) => sum + copies(p),
+
+        0
+
+    );
+
     const box = by('changes');
 
-    box.hidden = !pending.length;
+    box.hidden = !rows.length;
 
 
-    // DISPLAY UPDATED PRODUCTS
+    // DISPLAY PRICE CHANGES
 
-    box.innerHTML = pending.map(p => `
+    box.innerHTML = `
 
-        <p>
+        <b>Reprint required · ${qty} labels</b>
 
-            <b>${esc(p.model)}</b>
+        ${rows.map(p => {
 
-            · ${money(p.previousPrice)}
+            const v = p.variants[0];
 
-            → ${money(p.variants[0].price)}
+            return `
 
-            · × ${copies(p)}
+                <p>
 
-        </p>
+                    <b>${esc(p.model)}</b>
 
-    `).join('') + `
+                    · SKU ${esc(v.sku)}
 
-        <button class="dark" onclick="printUpdated()">
-    Print updated labels
-</button>
+                    · ${esc(sec(p.section)?.name)}
 
-<button onclick="selectChanges()">
-    Select changed labels
-</button>
+                    · Qty ${copies(p)}
 
-        <button onclick="markPrinted()">
+                    <br>
 
-            Mark selected as printed
+                    ${money(p.previousPrice)}
 
-        </button>
+                    →
+
+                    ${money(v.price)}
+
+                    <b>
+
+                        · ${priceDelta(
+                            p.previousPrice,
+                            v.price
+                        )}
+
+                    </b>
+
+                </p>
+
+            `;
+
+        }).join('')}
+
+
+        <div class="controls">
+
+            <button
+                class="dark"
+                onclick="printUpdated()"
+            >
+                Print all changes in view
+            </button>
+
+            <button onclick="selectChanges()">
+
+                Select changes
+
+            </button>
+
+            <button onclick="markPrinted()">
+
+                Mark selected as printed
+
+            </button>
+
+        </div>
 
     `;
+
+
+    // PRICE HISTORY BUTTON
+
+    let history = by('priceLogButton');
+
+    if (!history) {
+
+        history = document.createElement('button');
+
+        history.id = 'priceLogButton';
+
+        history.onclick = showPriceLog;
+
+        box.after(history);
+
+    }
+
+    history.textContent = 'Price history';
+
+    history.disabled = !shown.some(
+
+        p => p.priceLog?.length
+
+    );
+
+}
+
+
+// ==========================================
+// PRICE HISTORY
+// ==========================================
+
+function showPriceLog() {
+
+    const entries = shown.flatMap(
+
+        p => (p.priceLog || []).map(
+
+            e => ({ p, e })
+
+        )
+
+    ).sort(
+
+        (a, b) =>
+
+            Date.parse(b.e.date) -
+
+            Date.parse(a.e.date)
+
+    );
+
+
+    // DISPLAY HISTORICAL PRICE CHANGES
+
+    popup(
+
+        'Price history',
+
+        entries.map(({ p, e }) => `
+
+            <p>
+
+                <b>${esc(p.model)}</b>
+
+                · SKU ${esc(e.sku)}
+
+                · ${esc(sec(p.section)?.name)}
+
+                <br>
+
+                ${new Date(
+                    e.date
+                ).toLocaleString('en-CA')}
+
+                <br>
+
+                ${money(e.old)}
+
+                →
+
+                ${money(e.price)}
+
+                · ${priceDelta(e.old, e.price)}
+
+            </p>
+
+        `).join('')
+
+    );
 
 }
 
@@ -4084,7 +4268,7 @@ async function reviewPrices(file) {
                     ${money(price)}
                     → ${money(next)}
 
-                    · ${percent}
+                    · ${priceDelta(price, next)}
                     · Qty: ${copies(p)}
                 </p>
 
