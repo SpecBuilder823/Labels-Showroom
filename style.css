@@ -1677,3 +1677,63 @@ dialog .dark:hover {
 
 }
 
+/* ==========================================
+   DUPLICATE SKU DETECTION
+========================================== */
+
+#duplicateButton {
+
+    background: #FFFFFF;
+
+    color: #171717;
+
+    border: 1px solid #DEDBD4;
+
+    font-size: 14px;
+
+    border-radius: 6px;
+
+    padding: 11px 13px;
+
+}
+
+
+/* DUPLICATES DETECTED */
+
+#duplicateButton.dark {
+
+    background: #151515;
+
+    color: #E4C58A;
+
+    border-color: #151515;
+
+}
+
+
+/* HOVER */
+
+#duplicateButton.dark:hover {
+
+    background: #332A1C;
+
+    color: #E4C58A;
+
+    border-color: #B58D4A;
+
+}
+
+
+/* NO DUPLICATES */
+
+#duplicateButton:disabled {
+
+    opacity: 1;
+
+    background: #FFFFFF;
+
+    color: #171717;
+
+    cursor: default;
+
+}
