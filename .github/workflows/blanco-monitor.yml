@@ -1,0 +1,276 @@
+name: BLANCO Canada Catalogue Monitor
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: '17 15 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  catalogue-check:
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    steps:
+
+      - name: Load showroom catalogue
+        uses: actions/checkout@v4
+
+      - name: Check BLANCO Canada
+        shell: python
+        run: |
+          import os
+          import re
+          import json
+          import time
+
+          from pathlib import Path
+          from urllib.request import urlopen
+
+
+          # BLANCO CANADA
+
+          base = 'https://www.blanco.com/can-en/'
+
+
+          # LOCAL CATALOGUE
+
+          files = [
+              'blanco.json',
+              'sinks.js',
+              'extras.js',
+              'app.js'
+          ]
+
+          data = '\n'.join(
+              Path(f).read_text()
+              for f in files
+          )
+
+          known = set(
+              re.findall(
+                  r"""/(\d{6})['"]""",
+                  data
+              )
+          )
+
+          if len(known) < 600:
+              raise ValueError(
+                  'Check local catalogue format'
+              )
+
+
+          # PRODUCT CATEGORIES
+
+          pages = [
+              'faucets',
+              'sinks',
+              'waste-and-organization',
+              'soap-dispensers',
+              'accessories',
+              'accessories/grids'
+          ]
+
+
+          # REPORT
+
+          report = [
+              '# BLANCO Canada',
+              '## Catalogue Monitoring',
+              '',
+              f'Local models: {len(known)}',
+              ''
+          ]
+
+          new = set()
+
+          differences = 0
+
+
+          # CHECK OFFICIAL WEBSITE
+
+          for path in pages:
+
+              time.sleep(1)
+
+              with urlopen(
+                  base + path,
+                  timeout=45
+              ) as response:
+
+                  html = response.read().decode()
+
+              raw = re.search(
+                  r'<script[^>]+data-nuxt-data[^>]*>(.*?)</script>',
+                  html,
+                  re.S
+              )
+
+              if not raw:
+                  raise ValueError(
+                      'Cannot read ' + path
+                  )
+
+              a = json.loads(raw[1])
+
+              listing = next(
+                  x for x in a
+                  if isinstance(x, dict)
+                  and 'result' in x
+                  and 'total' in x
+                  and 'count' in x
+              )
+
+              total = a[listing['total']]
+
+              count = a[listing['count']]
+
+
+              # IDENTIFY MODEL NUMBERS
+
+              models = {
+                  a[a[i]['key']]
+                  for x in a
+                  if isinstance(x, dict)
+                  and 'variants' in x
+                  for i in a[x['variants']]
+              }
+
+              if not models or not count:
+                  raise ValueError(
+                      'Empty listing: ' + path
+                  )
+
+              missing = models - known
+
+              new.update(missing)
+
+
+              # CATEGORY REPORT
+
+              report.append(
+                  f'### [{path}]({base}{path})'
+              )
+
+              report.append(
+                  f'Listing entries read: {count}/{total}'
+              )
+
+              report.append('')
+
+              report.append(
+                  f'Model numbers checked: {len(models)}'
+              )
+
+              report.append('')
+
+
+              # COMPARE PRODUCT COUNTS
+
+              if (
+                  path.startswith('accessories')
+                  or path == 'soap-dispensers'
+              ):
+
+                  local = set(
+                      re.findall(
+                          re.escape(base + path + '/')
+                          + r'[^"\s]+/(\d{6})"',
+                          data
+                      )
+                  )
+
+                  report.append(
+                      f'Local models: {len(local)}'
+                  )
+
+                  report.append('')
+
+                  report.append(
+                      f'BLANCO models: {total}'
+                  )
+
+                  report.append('')
+
+                  if total != len(local):
+
+                      differences += 1
+
+                      report.append(
+                          '**⚠️ Review required**'
+                      )
+
+                      print(
+                          f'::warning::{path} - check model counts'
+                      )
+
+                  else:
+
+                      report.append(
+                          '✅ Model counts match'
+                      )
+
+                  report.append('')
+
+
+              # UNRECOGNIZED MODELS
+
+              if missing:
+
+                  report.append(
+                      '**Models to review**'
+                  )
+
+                  for model in sorted(missing):
+
+                      report.append(
+                          f'- {model}'
+                      )
+
+                  report.append('')
+
+
+          # FINAL SUMMARY
+
+          report.append('---')
+
+          report.append('## Summary')
+
+          report.append(
+              f'Unknown models detected: {len(new)}'
+          )
+
+          report.append('')
+
+          report.append(
+              f'Categories requiring review: {differences}'
+          )
+
+          report.append('')
+
+          report.append(
+              'Existing products and prices remain unchanged.'
+          )
+
+          if new:
+
+              print(
+                  f'::warning::{len(new)} unknown models'
+              )
+
+
+          # SAVE GITHUB REPORT
+
+          with open(
+              os.environ['GITHUB_STEP_SUMMARY'],
+              'w'
+          ) as out:
+
+              out.write(
+                  '\n'.join(report)
+              )
