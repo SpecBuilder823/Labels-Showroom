@@ -2566,6 +2566,17 @@ function priceAlerts() {
 
                     ${missing.join(', ')}
 
+                    <br><br>
+
+<button
+    type="button"
+    class="dark"
+    value="${esc(p.id)}"
+    onclick="fixLabel(this.value)"
+>
+    Fix label
+</button>
+
                 </p>
 
             `);
@@ -4726,3 +4737,214 @@ batch.onclick = async () => {
     }
 
 };
+
+// ==========================================
+// QUICK LABEL CORRECTION
+// ==========================================
+
+function fixLabel(id) {
+
+    const p = item(id);
+
+    if (!p) return;
+
+    const v = p.variants[0];
+
+
+    // IDENTIFY MISSING INFORMATION
+
+    const model = !p.model.trim();
+
+    const sku = !String(v.sku ?? '').trim();
+
+    const price =
+
+        !String(v.price ?? '').trim() ||
+
+        !Number.isFinite(Number(v.price)) ||
+
+        Number(v.price) < 0;
+
+
+    // CLOSE REVIEW WINDOW
+
+    modal.close();
+
+
+    // OPEN QUICK EDIT WINDOW
+
+    popup(
+
+        'Complete label',
+
+        `
+
+        <b>${esc(p.name)}</b>
+
+        <p>
+
+            ${esc(sec(p.section)?.name)}
+
+            · ${esc(p.model)}
+
+        </p>
+
+
+        ${model
+            ? field(
+                'model',
+                'Display model',
+                '',
+                true,
+                35
+            )
+            : ''
+        }
+
+
+        ${sku
+            ? field(
+                'sku',
+                'Finish SKU',
+                '',
+                true,
+                42
+            )
+            : ''
+        }
+
+
+        ${price ? `
+
+            <label>
+
+                Price (CAD)
+
+                <input
+                    name="price"
+                    type="number"
+                    min="0"
+                    max="9999999"
+                    step="0.01"
+                    required
+                >
+
+            </label>
+
+        ` : ''}
+
+
+        <div class="controls">
+
+            <button
+                type="button"
+                onclick="returnToReview()"
+            >
+
+                Back
+
+            </button>
+
+            <button class="dark end">
+
+                Save changes
+
+            </button>
+
+        </div>
+
+        `,
+
+
+        // SAVE CORRECTED INFORMATION
+
+        f => {
+
+            if (model) {
+
+                const value =
+                    f.get('model').trim();
+
+
+                // PREVENT DUPLICATE MODELS
+
+                if (
+
+                    db.items.some(x =>
+
+                        x.id !== id &&
+
+                        x.section === p.section &&
+
+                        x.brand.toLowerCase() ===
+                        p.brand.toLowerCase() &&
+
+                        x.model.toLowerCase() ===
+                        value.toLowerCase()
+
+                    )
+
+                ) {
+
+                    alert(
+                        'This model already exists in this section.'
+                    );
+
+                    return false;
+
+                }
+
+                p.model = value;
+
+            }
+
+
+            // UPDATE SKU
+
+            if (sku) {
+
+                v.sku = f.get('sku').trim();
+
+            }
+
+
+            // UPDATE PRICE
+
+            if (price) {
+
+                v.price = f.get('price');
+
+            }
+
+
+            // SAVE AND REFRESH DASHBOARD
+
+            save();
+
+            setTimeout(returnToReview, 0);
+
+        }
+
+    );
+
+
+    // AUTOMATICALLY FOCUS FIRST FIELD
+
+    modal.querySelector('input').focus();
+
+}
+
+
+// ==========================================
+// RETURN TO PENDING PRODUCTS
+// ==========================================
+
+function returnToReview() {
+
+    modal.close();
+
+    by('labelStats')
+        .querySelector('button')
+        .click();
+
+}
