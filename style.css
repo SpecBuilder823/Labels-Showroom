@@ -1737,3 +1737,50 @@ dialog .dark:hover {
     cursor: default;
 
 }
+/* ==========================================
+   SETTINGS MENU
+========================================== */
+
+.settings-menu {
+
+    width: 270px;
+
+    max-width: 90vw;
+
+    max-height: 80vh;
+
+    overflow-y: auto;
+
+    padding: 12px;
+
+}
+
+.settings-menu button {
+
+    font-size: 13px;
+
+    padding: 12px 14px;
+
+}
+
+.settings-menu .settings-title {
+
+    color: #D4B477;
+
+    font-size: 10px;
+
+    font-weight: 600;
+
+    letter-spacing: 1.5px;
+
+    padding: 14px 14px 8px;
+
+}
+
+.settings-menu button:hover {
+
+    background: #29231A;
+
+    color: #E4C58A;
+
+}
