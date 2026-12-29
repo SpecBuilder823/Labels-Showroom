@@ -4215,3 +4215,184 @@ async function loadManufacturerCatalogue() {
 // =====================================================
 
 loadManufacturerCatalogue();
+
+// ==========================================
+// BULK CUSTOMER PAGE EXPORT
+// ==========================================
+
+const batch = document.createElement('button');
+
+batch.className = 'dark';
+
+batch.textContent = 'Export selected pages';
+
+by('print').parentElement.after(batch);
+
+
+// EXPORT SELECTED PRODUCTS
+
+batch.onclick = async () => {
+
+    const rows = db.items.filter(
+        p => checked.has(p.id)
+    );
+
+
+    // REQUIRE PRODUCT SELECTION
+
+    if (!rows.length) {
+
+        return alert(
+            'Select at least one label.'
+        );
+
+    }
+
+
+    // CHECK BROWSER COMPATIBILITY
+
+    if (!window.showDirectoryPicker) {
+
+        return alert(
+            'Use Chrome or Edge on desktop.'
+        );
+
+    }
+
+
+    // CHECK PRODUCT INFORMATION
+
+    const missing = rows.filter(
+        p => !productLink(p)
+    );
+
+    if (missing.length) {
+
+        return alert(
+
+            'Check these models first: ' +
+
+            missing.map(
+                p => p.model
+            ).join(', ')
+
+        );
+
+    }
+
+
+    // CHECK HIDDEN SELECTIONS
+
+    const hidden = rows.filter(
+
+        p => !shown.some(
+            s => s.id === p.id
+        )
+
+    );
+
+
+    // CONFIRM EXPORT
+
+    if (!confirm(
+
+        'Export ' +
+
+        rows.length +
+
+        ' pages with public prices?\n' +
+
+        'Selected outside the current view: ' +
+
+        hidden.length +
+
+        '\nChoose an empty folder.'
+
+    )) return;
+
+
+    batch.disabled = true;
+
+    let saved = 0;
+
+
+    try {
+
+        // SELECT DESTINATION FOLDER
+
+        const dir =
+            await window.showDirectoryPicker({
+
+                mode: 'readwrite'
+
+            });
+
+
+        // PREVENT ACCIDENTAL OVERWRITES
+
+        for await (const entry of dir.values()) {
+
+            return alert(
+                'Please choose an empty folder.'
+            );
+
+        }
+
+
+        // GENERATE INDIVIDUAL CUSTOMER PAGES
+
+        for (const p of rows) {
+
+            const html = productPage(p);
+
+            const file = await dir.getFileHandle(
+
+                fileName(p),
+
+                {
+                    create: true
+                }
+
+            );
+
+            const stream =
+                await file.createWritable();
+
+            await stream.write(html);
+
+            await stream.close();
+
+            saved++;
+
+        }
+
+
+        // EXPORT COMPLETED
+
+        alert(
+
+            saved +
+
+            ' pages exported. Upload them to GitHub to publish.'
+
+        );
+
+    } catch (error) {
+
+        alert(
+
+            saved +
+
+            ' pages saved. ' +
+
+            error.message
+
+        );
+
+    } finally {
+
+        batch.disabled = false;
+
+    }
+
+};
