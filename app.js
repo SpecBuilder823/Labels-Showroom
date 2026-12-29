@@ -6188,42 +6188,153 @@ databaseMenu(
 
 );
 
-
-// ==========================================
-// MANUFACTURER MANAGER
-// ==========================================
-
 function manufacturerManager(incoming = []) {
+
+    // MANUFACTURER MODEL REFERENCES
+
+    const refs = [
+
+        ['989900', 'CRVLL', 'Caroma', '989900'],
+
+        ['21-019', 'AVALANCHE', 'Gerber', 'G0021019'],
+
+        ['HV5000E', 'BIDET', 'Bemis', 'HV5000E 000'],
+
+        ['21-187CT', 'BURR RIDGE', 'Gerber', 'G0021187CT'],
+
+        ['21-021', 'LEMORA', 'Gerber', 'G0021021']
+
+    ];
+
+
+    // IDENTIFY ORIGINAL M3 MODEL
+
+    const key = f => f.file.toLowerCase();
+
+    const original = r =>
+        r.name.trim().split(/\s+/)[0];
 
     const saved = db.productFiles || [];
 
-    const keyOf = f => f.file.toLowerCase();
-
     const map = new Map(
-
-        saved.map(f => [keyOf(f), f])
-
+        saved.map(f => [key(f), f])
     );
 
     const replaced = [];
 
 
-    // IDENTIFY EXISTING FILES
+    // PRESERVE PREVIOUS CORRECTIONS
 
     for (const f of incoming) {
 
-        if (map.has(keyOf(f))) {
+        const old = map.get(key(f));
+
+        if (old) {
 
             replaced.push(f.file);
 
         }
 
-        map.set(keyOf(f), f);
+        const prior = new Map(
+            old?.rows.map(r => [r.sku, r])
+        );
+
+        map.set(key(f), {
+
+            ...f,
+
+            rows: f.rows.map(r => {
+
+                const p = prior.get(r.sku);
+
+                if (
+                    !p ||
+                    original(p) !== original(r)
+                ) {
+
+                    return r;
+
+                }
+
+                return {
+
+                    ...p,
+                    ...r,
+
+                    brand: p.brand ?? old.brand,
+
+                    model: p.model,
+
+                    reviewed:
+                        p.reviewed &&
+                        p.name === r.name
+
+                };
+
+            })
+
+        });
 
     }
 
 
-    const files = [...map.values()];
+    // IDENTIFY INDIVIDUAL PRODUCTS
+
+    const files = [...map.values()].map(f => ({
+
+        ...f,
+
+        section: f.file.replace(/\.xlsx$/i, ''),
+
+        rows: f.rows.map(r => {
+
+            const m3Model = original(r);
+
+            const hit = refs.find(
+
+                ([id, word]) =>
+
+                    id === m3Model.toUpperCase() &&
+
+                    r.name.toUpperCase().includes(word)
+
+            );
+
+            const custom =
+                r.model &&
+                r.model !== m3Model;
+
+            const edited =
+                r.manufacturerModel !== undefined;
+
+            return {
+
+                ...r,
+
+                m3Model,
+
+                brand: edited
+                    ? r.brand
+                    : hit?.[2] ||
+                      r.brand ||
+                      f.brand ||
+                      '',
+
+                manufacturerModel:
+                    r.manufacturerModel ??
+                    (custom
+                        ? r.model
+                        : hit?.[3] || ''),
+
+                reviewed: edited
+                    ? r.reviewed
+                    : !!hit && !custom
+
+            };
+
+        })
+
+    }));
 
 
     // EMPTY DATABASE
@@ -6231,17 +6342,13 @@ function manufacturerManager(incoming = []) {
     if (!files.length) {
 
         return alert(
-
             'Use Import product database first.'
-
         );
 
     }
 
 
-    // ======================================
-    // PRODUCT DATABASE REVIEW
-    // ======================================
+    // MANUFACTURER MANAGER WINDOW
 
     popup(
 
@@ -6250,159 +6357,115 @@ function manufacturerManager(incoming = []) {
         `
 
         <p>
-
             Warehouse ${esc(warehouse.id)}
-
-            · ${files.length} files
-
+            · Display labels stay unchanged.
         </p>
-
-        <p>
-
-            Review before saving.
-            Display labels stay unchanged.
-
-        </p>
-
 
         ${replaced.length
 
-            ? '<p>Replacing saved files: ' +
-
-                esc(replaced.join(', ')) +
-
-                '</p>'
+            ? '<p>Replacing ' +
+              esc(replaced.join(', ')) +
+              '</p>'
 
             : ''
 
         }
 
-
         ${files.map((f, i) => `
 
-            <details>
+            <details ${files.length === 1 ? 'open' : ''}>
 
                 <summary>
 
-                    ${esc(f.file)}
-
+                    ${esc(f.section)}
                     · ${f.rows.length} SKUs
 
                 </summary>
 
+                ${f.rows.map((r, j) => {
 
-                ${field(
+                    const k = i + '_' + j;
 
-                    'brand' + i,
+                    return `
 
-                    'Brand',
+                        <div class="variant" data-product>
 
-                    f.brand,
+                            <b>
+                                M3 model ${esc(r.m3Model)}
+                            </b>
 
-                    true,
+                            <p>
 
-                    60
+                                SKU ${esc(r.sku)}
+                                · ${money(r.price)}
 
-                )}
+                                <br>
 
+                                ${esc(r.name)}
 
-                ${f.rows.map((r, j) => `
+                            </p>
 
-                    <p>
+                            <div class="grid">
 
-                        SKU ${esc(r.sku)}
+                                ${field(
+                                    'brand' + k,
+                                    'Brand',
+                                    r.brand
+                                )}
 
-                        · ${money(r.price)}
+                                ${field(
+                                    'ref' + k,
+                                    'Manufacturer model',
+                                    r.manufacturerModel
+                                )}
 
-                        · Qty ${r.count}
+                            </div>
 
-                        <br>
+                            <label class="check">
 
-                        ${esc(r.name)}
+                                <input
+                                    type="checkbox"
+                                    name="ok${k}"
+                                    ${r.reviewed ? 'checked' : ''}
+                                >
 
-                    </p>
+                                <span></span>
 
+                            </label>
 
-                    ${field(
+                        </div>
 
-                        'model' + i + '_' + j,
+                    `;
 
-                        'Model',
-
-                        r.model,
-
-                        true,
-
-                        80
-
-                    )}
-
-                `).join('')}
+                }).join('')}
 
             </details>
 
         `).join('')}
 
+        <div class="controls">
 
-        <button
-            class="dark"
-            style="margin-top:16px"
-        >
+            <button class="dark">
 
-            Save database
+                Save database
 
-        </button>
+            </button>
+
+        </div>
 
         `,
 
 
-        // ======================================
-        // SAVE PRODUCT DATABASE
-        // ======================================
+        // SAVE PRODUCT INFORMATION
 
         form => {
-
-            const productFiles = files.map(
-
-                (f, i) => ({
-
-                    ...f,
-
-                    brand: form.get(
-                        'brand' + i
-                    ).trim(),
-
-                    rows: f.rows.map(
-
-                        (r, j) => ({
-
-                            ...r,
-
-                            model: form.get(
-
-                                'model' + i + '_' + j
-
-                            ).trim()
-
-                        })
-
-                    )
-
-                })
-
-            );
-
-
-            // CONFIRM FILE REPLACEMENT
 
             if (
 
                 replaced.length &&
 
                 !confirm(
-
-                    'Replace the listed files and their previous model corrections?'
-
+                    'Replace these sections? Rows missing from the new files will be removed from the product database.'
                 )
 
             ) {
@@ -6411,8 +6474,60 @@ function manufacturerManager(incoming = []) {
 
             }
 
+            const productFiles = files.map(
 
-            // SAVE WITHOUT MODIFYING LABELS
+                (f, i) => ({
+
+                    ...f,
+
+                    brand: '',
+
+                    rows: f.rows.map((r, j) => {
+
+                        const k = i + '_' + j;
+
+                        const brand = form.get(
+                            'brand' + k
+                        ).trim();
+
+                        const manufacturerModel = form.get(
+                            'ref' + k
+                        ).trim();
+
+                        const reviewed = !!(
+
+                            brand &&
+                            manufacturerModel &&
+                            form.has('ok' + k)
+
+                        );
+
+                        return {
+
+                            ...r,
+
+                            brand,
+
+                            manufacturerModel,
+
+                            reviewed,
+
+                            model:
+                                manufacturerModel ||
+                                r.m3Model,
+
+                            needsReview: !reviewed
+
+                        };
+
+                    })
+
+                })
+
+            );
+
+
+            // SAVE WITHOUT MODIFYING DISPLAY LABELS
 
             try {
 
@@ -6429,9 +6544,7 @@ function manufacturerManager(incoming = []) {
             } catch {
 
                 alert(
-
                     'Could not save. Check browser storage.'
-
                 );
 
                 return false;
@@ -6443,27 +6556,52 @@ function manufacturerManager(incoming = []) {
     );
 
 
-    // OPEN SECTION WITH MISSING INFORMATION
+    // AUTOMATIC REVIEW STATUS
 
-    modal.querySelector('form').addEventListener(
+    modal.querySelectorAll(
+        '[data-product]'
+    ).forEach(row => {
 
-        'invalid',
+        const [brand, ref, ok] =
+            row.querySelectorAll('input');
 
-        e => {
+        function update() {
 
-            const section =
-                e.target.closest('details');
+            ok.disabled =
 
-            if (section) {
+                !brand.value.trim() ||
+                !ref.value.trim();
 
-                section.open = true;
+            if (ok.disabled) {
+
+                ok.checked = false;
 
             }
 
-        },
+            row.querySelector('span').textContent =
 
-        true
+                ok.checked
 
-    );
+                    ? 'Matched'
+
+                    : 'Needs review · Check to confirm';
+
+        }
+
+        row.oninput = e => {
+
+            if (e.target !== ok) {
+
+                ok.checked = false;
+
+            }
+
+            update();
+
+        };
+
+        update();
+
+    });
 
 }
