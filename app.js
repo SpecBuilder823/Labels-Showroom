@@ -2741,6 +2741,208 @@ function priceAlerts() {
 
     );
 
+        // ==========================================
+    // DUPLICATE SKU DETECTION
+    // ==========================================
+
+    const groups = new Map();
+
+    const visible = new Set(
+
+        shown.map(p => p.id)
+
+    );
+
+
+    // GROUP PRODUCTS BY SECTION AND SKU
+
+    for (const p of db.items) {
+
+        const sku = String(
+
+            p.variants[0].sku ?? ''
+
+        ).trim().toUpperCase();
+
+
+        // IGNORE EMPTY SKUS
+
+        if (!sku) continue;
+
+
+        // KEEP SECTIONS INDEPENDENT
+
+        const key = JSON.stringify([
+
+            p.section,
+
+            sku
+
+        ]);
+
+
+        if (!groups.has(key)) {
+
+            groups.set(key, []);
+
+        }
+
+        groups.get(key).push(p);
+
+    }
+
+
+    // IDENTIFY DUPLICATE RECORDS
+
+    const duplicates = [
+
+        ...groups.values()
+
+    ].filter(
+
+        group =>
+
+            group.length > 1 &&
+
+            group.some(
+
+                p => visible.has(p.id)
+
+            )
+
+    );
+
+
+    // ==========================================
+    // DUPLICATE DETECTION BUTTON
+    // ==========================================
+
+    let button = by('duplicateButton');
+
+    if (!button) {
+
+        button = document.createElement('button');
+
+        button.id = 'duplicateButton';
+
+        button.type = 'button';
+
+        button.style.margin = '6px 0 6px 8px';
+
+        history.after(button);
+
+    }
+
+
+    // UPDATE COUNTER
+
+    button.textContent =
+
+        'Duplicate SKUs (' +
+
+        duplicates.length +
+
+        ')';
+
+    button.disabled = !duplicates.length;
+
+    button.classList.toggle(
+
+        'dark',
+
+        duplicates.length > 0
+
+    );
+
+
+    // ==========================================
+    // DUPLICATE REVIEW WINDOW
+    // ==========================================
+
+    button.onclick = () => {
+
+        popup(
+
+            'Duplicate SKUs',
+
+            duplicates.map(group => `
+
+                <details open>
+
+                    <summary>
+
+                        SKU ${esc(
+                            group[0].variants[0].sku
+                        )}
+
+                        · ${esc(
+                            sec(group[0].section)?.name
+                        )}
+
+                    </summary>
+
+
+                    ${group.map(p => `
+
+                        <div class="row">
+
+                            <p>
+
+                                <b>
+
+                                    ${esc(p.brand)}
+
+                                    ${esc(p.model)}
+
+                                </b>
+
+                                <br>
+
+                                ${esc(p.name)}
+
+                                · ${esc(
+                                    p.variants[0].finish
+                                )}
+
+                                <br>
+
+                                ${money(
+                                    p.variants[0].price ?? ''
+                                ) || 'No price'}
+
+                                · Qty ${copies(p)}
+
+                            </p>
+
+
+                            <button
+
+                                type="button"
+
+                                class="dark"
+
+                                value="${esc(p.id)}"
+
+                                onclick="modal.close(); edit(this.value)"
+
+                            >
+
+                                Edit
+
+                            </button>
+
+                        </div>
+
+                    `).join('')}
+
+                </details>
+
+            `).join('')
+
+        );
+
+    };
+    
 }
 
 
