@@ -1,0 +1,378 @@
+name: KOHLER Canada - Bathroom Faucets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    steps:
+
+      - name: Load Label Manager
+        uses: actions/checkout@v6
+
+      - name: Integrate KOHLER Canada
+        shell: python
+        run: |
+          from pathlib import Path
+
+          app = Path('app.js')
+
+          js = app.read_text()
+
+
+          # SAFE CODE REPLACEMENT
+
+          def change(old, new):
+
+              global js
+
+              if js.count(old) != 1:
+
+                  raise ValueError(
+                      'Check app.js: ' + old
+                  )
+
+              js = js.replace(old, new)
+
+
+          # PREVENT DUPLICATE INSTALLATION
+
+          if 'const kohlerCA =' in js:
+
+              raise ValueError(
+                  'KOHLER Canada already installed.'
+              )
+
+
+          # ==========================================
+          # VERIFIED KOHLER CANADA PRODUCT DATABASE
+          # ==========================================
+
+          change('const kohlerFinishes = {', """
+          const kohlerCA = {
+
+              // COMPONENTS
+
+              'K-77958-4A-': [
+
+                  'components-single-handle-bathroom-sink-faucet-77958-4a',
+
+                  {
+
+                      BL: '36326',
+                      CP: '36369',
+                      SN: '36359',
+                      TT: '36345',
+                      AF: '36339',
+                      '2MB': '36389',
+                      BN: '36396',
+                      BV: '36379'
+
+                  }
+
+              ],
+
+
+              // ARTIFACTS
+
+              'K-72762-9M-': [
+
+                  'artifacts-single-handle-bathroom-sink-faucet-72762-9m',
+
+                  {
+
+                      BL: '29987',
+                      CP: '29944',
+                      SN: '30014',
+                      TT: '30004',
+                      AF: '29997',
+                      '2MB': '29964',
+                      BN: '29974',
+                      BV: '29954'
+
+                  }
+
+              ],
+
+
+              // PURIST
+
+              'K-14406-4-': [
+
+                  'purist-widespread-bathroom-sink-faucet-with-low-lever-handles-and-low-gooseneck-spout-14406-4',
+
+                  {
+
+                      BL: '09156',
+                      CP: '09166',
+                      SN: '09146',
+                      TT: '09126',
+                      AF: '09176',
+                      '2MB': '09116',
+                      BN: '09136',
+                      BV: '09106'
+
+                  }
+
+              ]
+
+          };
+
+
+          const kohlerFinishes = {
+
+              TT: 'Vibrant Titanium',""")
+
+
+          # ==========================================
+          # ADD PURIST COLLECTION
+          # ==========================================
+
+          change(
+
+              'const families = [',
+
+              """const families = [
+
+              [
+                  'Kohler',
+                  'K-14406-4-',
+                  'Purist Faucet',
+                  kohlerFinishes
+              ],"""
+
+          )
+
+
+          # ==========================================
+          # NORMALIZE KOHLER MODEL NUMBERS
+          # ==========================================
+
+          change(
+
+              'const model = p.model\n        .trim()',
+
+              """let model = p.model
+                  .trim()"""
+
+          )
+
+
+          change(
+
+              '// SEARCH PRODUCT FAMILIES',
+
+              """
+              if (
+
+                  brand === 'kohler' &&
+
+                  /^[0-9]/.test(model)
+
+              ) {
+
+                  model = 'K-' + model;
+
+              }
+
+              // SEARCH PRODUCT FAMILIES"""
+
+          )
+
+
+          # ==========================================
+          # OFFICIAL CANADIAN PRODUCT LINKS
+          # ==========================================
+
+          change(
+
+              'v.model = base + code;',
+
+              """v.model = base + code;
+
+                      if (
+
+                          maker === 'Kohler' &&
+
+                          kohlerCA[base]?.[1][code]
+
+                      ) {
+
+                          const [slug, photos] =
+                              kohlerCA[base];
+
+
+                          // KOHLER CANADA WEBSITE
+
+                          v.productUrl =
+
+                              'https://www.kohler.ca/en/products/' +
+
+                              'bathroom-faucets/shop-bathroom-sink-faucets/' +
+
+                              slug +
+
+                              '?skuId=' +
+
+                              v.model.slice(2);
+
+
+                          // OFFICIAL PRODUCT PHOTO
+
+                          v.catalogueImage =
+
+                              'https://kohler.scene7.com/is/image/PAWEB/aag' +
+
+                              photos[code] +
+
+                              '_rgb';
+
+                          v.image ||= v.catalogueImage;
+
+                      }"""
+
+          )
+
+
+          # ==========================================
+          # CUSTOMER VIEW SUPPLIER BUTTON
+          # ==========================================
+
+          change(
+
+              "'View on BLANCO Canada ↗'",
+
+              "'View on ' + p.brand.toUpperCase() + ' Canada ↗'"
+
+          )
+
+
+          # ==========================================
+          # ALLOW VERIFIED KOHLER CANADA LINKS
+          # ==========================================
+
+          change(
+
+              "// UPDATE MANUFACTURER PRODUCT LINK\n\nif (",
+
+              """// UPDATE MANUFACTURER PRODUCT LINK
+
+          if (
+
+              v.productUrl?.startsWith(
+
+                  'https://www.kohler.ca/en/products/'
+
+              ) ||"""
+
+          )
+
+
+          # ==========================================
+          # CUSTOMER PRODUCT PHOTOGRAPHS
+          # ==========================================
+
+          change(
+
+              'window.blancoPhotos[v.model],',
+
+              'v.catalogueImage || window.blancoPhotos[v.model],'
+
+          )
+
+
+          # ==========================================
+          # AUTOMATIC SUPPLIER IDENTIFICATION
+          # ==========================================
+
+          change(
+
+              "id: 'product',\n\n                brand: 'BLANCO',",
+
+              "id: 'product',\n                brand: product.brand,"
+
+          )
+
+
+          # UPDATE CUSTOMER MESSAGES
+
+          js = js.replace(
+
+              'No verified BLANCO page',
+
+              'No verified product page'
+
+          )
+
+          js = js.replace(
+
+              'Select a recognized BLANCO product.',
+
+              'Select a recognized product.'
+
+          )
+
+
+          # SAVE APPLICATION
+
+          app.write_text(js)
+
+
+          # UPDATE JAVASCRIPT CACHE VERSION
+
+          index = Path('index.html')
+
+          html = index.read_text()
+
+          html = html.replace(
+
+              'app.js?v=extras1',
+
+              'app.js?v=kohler1'
+
+          )
+
+          index.write_text(html)
+
+
+          # REPORT
+
+          print('KOHLER Canada integration ready.')
+
+          print('Collections: 3')
+
+          print('Verified models: 24')
+
+          print('Market: Canada')
+
+          print('Existing BLANCO catalogue preserved.')
+
+
+      - name: Validate JavaScript
+        run: |
+          node --check app.js
+
+
+      - name: Create separate review branch
+        run: |
+          git switch -c "kohler-canada-$GITHUB_RUN_ID"
+
+          git config user.name "github-actions[bot]"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app.js index.html
+
+          git commit -m "Integrate KOHLER Canada bathroom faucets"
+
+          git push origin HEAD
