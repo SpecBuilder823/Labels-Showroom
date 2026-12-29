@@ -1587,3 +1587,93 @@ dialog .dark:hover {
     }
 
 }
+
+/* ==========================================
+   PRICE HISTORY
+========================================== */
+
+#logCount {
+
+    color: #896623;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    letter-spacing: 0.5px;
+
+}
+
+#logClear {
+
+    background: #151515;
+
+    color: #E4C58A;
+
+    border: 1px solid #151515;
+
+    padding: 9px 15px;
+
+    font-size: 13px;
+
+}
+
+#logClear:hover {
+
+    background: #332A1C;
+
+    border-color: #B58D4A;
+
+}
+
+
+/* HISTORY RESULTS */
+
+#logResults {
+
+    margin-top: 18px;
+
+    max-height: 45vh;
+
+    overflow-y: auto;
+
+}
+
+#logResults p {
+
+    background: #FAF9F6;
+
+    border: 1px solid #E8E3D9;
+
+    border-left: 3px solid #C2A061;
+
+    border-radius: 7px;
+
+    padding: 15px;
+
+    margin: 0 0 10px;
+
+    color: #171717;
+
+    font-size: 13px;
+
+    line-height: 1.8;
+
+}
+
+#logResults p b:first-child {
+
+    font-size: 14px;
+
+    color: #171717;
+
+}
+
+#logResults p b:last-child {
+
+    color: #896623;
+
+    font-weight: 600;
+
+}
+
