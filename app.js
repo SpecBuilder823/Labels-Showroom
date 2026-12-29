@@ -2483,6 +2483,152 @@ function priceAlerts() {
 
     );
 
+        // ==========================================
+    // SHOWROOM DASHBOARD
+    // ==========================================
+
+    let panel = by('labelStats');
+
+    if (!panel) {
+
+        panel = document.createElement('div');
+
+        panel.id = 'labelStats';
+
+        document
+            .querySelector('main .filters')
+            .before(panel);
+
+    }
+
+
+    // CHECK INCOMPLETE PRODUCTS
+
+    const incomplete = [];
+
+    for (const p of shown) {
+
+        const v = p.variants[0];
+
+        const missing = [];
+
+
+        // VALIDATE SKU
+
+        if (!String(v.sku ?? '').trim()) {
+
+            missing.push('SKU');
+
+        }
+
+
+        // VALIDATE MODEL
+
+        if (!p.model.trim()) {
+
+            missing.push('Model');
+
+        }
+
+
+        // VALIDATE SELLING PRICE
+
+        if (
+
+            !String(v.price ?? '').trim() ||
+
+            !Number.isFinite(Number(v.price)) ||
+
+            Number(v.price) < 0
+
+        ) {
+
+            missing.push('Price');
+
+        }
+
+
+        // REGISTER INCOMPLETE PRODUCTS
+
+        if (missing.length) {
+
+            incomplete.push(`
+
+                <p>
+
+                    <b>${esc(p.model || p.name)}</b>
+
+                    · ${esc(sec(p.section)?.name)}
+
+                    <br>
+
+                    Missing or invalid:
+
+                    ${missing.join(', ')}
+
+                </p>
+
+            `);
+
+        }
+
+    }
+
+
+    // DISPLAY DASHBOARD
+
+    panel.innerHTML = `
+
+        <div>
+
+            Products in view
+
+            <b>${shown.length}</b>
+
+        </div>
+
+        <div>
+
+            Price changes
+
+            <b>${rows.length}</b>
+
+        </div>
+
+        <div>
+
+            Labels to reprint
+
+            <b>${qty}</b>
+
+        </div>
+
+        <button
+            type="button"
+            ${incomplete.length ? '' : 'disabled'}
+        >
+
+            Needs review
+
+            <b>${incomplete.length}</b>
+
+        </button>
+
+    `;
+
+
+    // OPEN INCOMPLETE PRODUCTS REPORT
+
+    panel.querySelector('button').onclick = () =>
+
+        popup(
+
+            'Needs review',
+
+            incomplete.join('')
+
+        );
+    
     const box = by('changes');
 
     box.hidden = !rows.length;
