@@ -1384,7 +1384,7 @@ const expanded =
               fileName(p) +
               ' before printing.'
 
-            : 'No verified BLANCO page. No QR.';
+            : 'No verified product page. No QR.';
 
 
 // CHECK FOR PRICE UPDATES
@@ -3865,7 +3865,7 @@ function viewer(products, first) {
 
 const link = add(
     'a',
-    'View on BLANCO Canada ↗'
+    'View on ' + p.brand.toUpperCase() + ' Canada ↗'
 );
 
 link.target = '_blank';
@@ -3899,6 +3899,12 @@ link.style.display = 'none';
             // UPDATE MANUFACTURER PRODUCT LINK
 
 if (
+
+    v.productUrl?.startsWith(
+
+        'https://www.kohler.ca/en/products/'
+
+    ) ||
     v.productUrl?.startsWith(
         'https://www.blanco.com/can-en/faucets/') || v.productUrl?.startsWith(
         'https://www.blanco.com/can-en/sinks/'
@@ -4277,7 +4283,7 @@ function productPage(p) {
                         : null,
 
                 image:
-                    window.blancoPhotos[v.model],
+                    v.catalogueImage || window.blancoPhotos[v.model],
 
                 productUrl:
                     v.productUrl
@@ -4295,8 +4301,7 @@ function productPage(p) {
             {
 
                 id: 'product',
-
-                brand: 'BLANCO',
+                brand: product.brand,
 
                 name: product.name,
 
@@ -4321,7 +4326,7 @@ function customer() {
     if (!productLink(p)) {
 
         return alert(
-            'No verified BLANCO page yet.'
+            'No verified product page yet.'
         );
 
     }
@@ -4349,7 +4354,7 @@ function publishFile() {
     if (!productLink(p)) {
 
         return alert(
-            'Select a recognized BLANCO product.'
+            'Select a recognized product.'
         );
 
     }
@@ -4734,7 +4739,80 @@ function withBlanco(p) {
 
 // KOHLER FINISHES
 
+
+const kohlerCA = {
+
+    // COMPONENTS
+
+    'K-77958-4A-': [
+
+        'components-single-handle-bathroom-sink-faucet-77958-4a',
+
+        {
+
+            BL: '36326',
+            CP: '36369',
+            SN: '36359',
+            TT: '36345',
+            AF: '36339',
+            '2MB': '36389',
+            BN: '36396',
+            BV: '36379'
+
+        }
+
+    ],
+
+
+    // ARTIFACTS
+
+    'K-72762-9M-': [
+
+        'artifacts-single-handle-bathroom-sink-faucet-72762-9m',
+
+        {
+
+            BL: '29987',
+            CP: '29944',
+            SN: '30014',
+            TT: '30004',
+            AF: '29997',
+            '2MB': '29964',
+            BN: '29974',
+            BV: '29954'
+
+        }
+
+    ],
+
+
+    // PURIST
+
+    'K-14406-4-': [
+
+        'purist-widespread-bathroom-sink-faucet-with-low-lever-handles-and-low-gooseneck-spout-14406-4',
+
+        {
+
+            BL: '09156',
+            CP: '09166',
+            SN: '09146',
+            TT: '09126',
+            AF: '09176',
+            '2MB': '09116',
+            BN: '09136',
+            BV: '09106'
+
+        }
+
+    ]
+
+};
+
+
 const kohlerFinishes = {
+
+    TT: 'Vibrant Titanium',
     CP: 'Polished Chrome',
     SN: 'Vibrant Polished Nickel',
     AF: 'Vibrant French Gold',
@@ -4760,6 +4838,13 @@ const equinoxFinishes = {
 // =====================================================
 
 const families = [
+
+    [
+        'Kohler',
+        'K-14406-4-',
+        'Purist Faucet',
+        kohlerFinishes
+    ],
 
     // RIOBEL
 
@@ -4865,13 +4950,26 @@ Object.assign(finishColours, {
 
 function withCatalogue(p) {
 
-    const model = p.model
+    let model = p.model
         .trim()
         .toUpperCase()
         .replace(/^K(?=\d)/, 'K-');
 
     const brand = p.brand.trim().toLowerCase();
 
+
+    
+    if (
+
+        brand === 'kohler' &&
+
+        /^[0-9]/.test(model)
+
+    ) {
+
+        model = 'K-' + model;
+
+    }
 
     // SEARCH PRODUCT FAMILIES
 
@@ -4941,6 +5039,47 @@ function withCatalogue(p) {
             }
 
             v.model = base + code;
+
+            if (
+
+                maker === 'Kohler' &&
+
+                kohlerCA[base]?.[1][code]
+
+            ) {
+
+                const [slug, photos] =
+                    kohlerCA[base];
+
+
+                // KOHLER CANADA WEBSITE
+
+                v.productUrl =
+
+                    'https://www.kohler.ca/en/products/' +
+
+                    'bathroom-faucets/shop-bathroom-sink-faucets/' +
+
+                    slug +
+
+                    '?skuId=' +
+
+                    v.model.slice(2);
+
+
+                // OFFICIAL PRODUCT PHOTO
+
+                v.catalogueImage =
+
+                    'https://kohler.scene7.com/is/image/PAWEB/aag' +
+
+                    photos[code] +
+
+                    '_rgb';
+
+                v.image ||= v.catalogueImage;
+
+            }
 
         }
 
