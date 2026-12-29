@@ -2902,6 +2902,11 @@ if (
 
             'https://www.blanco.com/can-en/soap-dispensers/'
 
+) ||
+
+v.productUrl?.startsWith(
+
+    'https://www.blanco.com/can-en/waste-and-organization/waste-systems/'
         
     )
 ) {
@@ -3489,6 +3494,68 @@ blanco.unshift(
     ...(window.blancoExtras || [])
 );
 
+// ==========================================
+// BLANCO CANADA - WASTE & ORGANIZATION
+// ==========================================
+
+const wasteBase =
+    'https://www.blanco.com/can-en/waste-and-organization/waste-systems/';
+
+const wasteImages =
+    'https://cdn.blanco.com/assets/derivateOPK/blanco_410x280/hlr-system/png/';
+
+
+blanco.unshift(
+
+    {
+        name: 'BOTTON II',
+
+        finishes: {
+            526376: 'Standard'
+        },
+
+        links: {
+            526376: wasteBase +
+                'bottonii/bottonii_176.760/526376'
+        }
+    },
+
+    {
+        name: 'SOLON',
+
+        finishes: {
+            512471: 'Stainless Steel'
+        },
+
+        links: {
+            512471: wasteBase +
+                'solon/solon_58.902/512471'
+        }
+    }
+
+);
+
+
+// OFFICIAL PRODUCT PHOTOS
+
+Object.assign(window.blancoPhotos, {
+
+    526376: wasteImages + '524/90524.png',
+
+    512471: wasteImages + '607/96607.png'
+
+});
+
+
+// RIVANA FINISH CORRECTION
+
+const rivana = blanco.find(
+    g => g.finishes?.['442679'] === 'Finish unconfirmed'
+);
+
+if (rivana) {
+    rivana.finishes['442679'] = 'Chrome';
+}
 
 // UNCONFIRMED FINISH INDICATOR
 
