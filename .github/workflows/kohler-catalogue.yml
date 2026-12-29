@@ -67,125 +67,209 @@ jobs:
                   locale='en-CA'
               )
 
-              page.goto(
+                           # CATALOGUE DIAGNOSTICS
+
+              def report(message):
+
+                  print(message, flush=True)
+
+                  with open(
+                      os.environ['GITHUB_STEP_SUMMARY'],
+                      'a'
+                  ) as out:
+
+                      print(message, file=out)
+                      print(file=out)
+
+
+              # OPEN KOHLER CANADA
+
+              response = page.goto(
+
                   root,
+
                   wait_until='domcontentloaded',
+
                   timeout=90000
+
               )
 
-              page.wait_for_selector(
-                  selector,
-                  state='attached',
-                  timeout=45000
+
+              # CHECK SERVER RESPONSE
+
+              url = urlsplit(page.url)
+
+              status = response.status if response else 0
+
+              report(
+                  f'HTTP {status} | {url.hostname}{url.path}'
               )
 
 
               # VALIDATE CANADIAN WEBSITE
 
-              if page.url.rstrip('/') != root:
+              if (
+
+                  url.scheme != 'https' or
+
+                  url.hostname not in (
+                      'kohler.ca',
+                      'www.kohler.ca'
+                  ) or
+
+                  url.path.rstrip('/') !=
+                  urlsplit(root).path
+
+              ):
 
                   raise ValueError(
-                      'Unexpected category: ' + page.url
+                      'Unexpected catalogue address'
                   )
 
 
-              # READ TOTAL PRODUCTS
-
-              text = page.locator(
-                  'body'
-              ).inner_text()
-
-              match = re.search(
-                  r'(\d+)\s+Results',
-                  text,
-                  re.I
-              )
-
-              if not match:
+              if status != 200:
 
                   raise ValueError(
-                      'Product count not found.'
+                      'Catalogue unavailable'
                   )
 
-              total = int(match[1])
-
-              print(
-                  'Official product count:',
-                  total
-              )
-
 
               # ======================================
-              # LOAD ALL PRODUCT PAGES
+              # AUTOMATIC PRODUCT LINK DETECTION
               # ======================================
 
-              for step in range(20):
+              def read_links():
 
-                  links = page.locator(selector)
+                  links = page.locator(
 
-                  before = links.count()
+                      'a[href]'
+
+                  ).evaluate_all(
+
+                      'els => els.map(a => a.href)'
+
+                  )
 
 
-                  # READ PRODUCT LINKS
+                  for link in links:
 
-                  for url in links.evaluate_all(
-                      'a => a.map(x => x.href)'
-                  ):
+                      part = urlsplit(link)
 
 
-                      # ACCEPT KOHLER CANADA ONLY
+                      if (
 
-                      if not url.startswith(root + '/'):
+                          part.scheme != 'https' or
+
+                          part.hostname not in (
+                              'kohler.ca',
+                              'www.kohler.ca'
+                          ) or
+
+                          not part.path.startswith(
+                              url.path.rstrip('/') + '/'
+                          )
+
+                      ):
 
                           continue
 
 
-                      # EXTRACT MANUFACTURER MODEL
+                      # EXTRACT MODEL NUMBER
 
-                      parts = urlsplit(url)
+                      for key, value in parse_qs(
+                          part.query
+                      ).items():
 
-                      sku = parse_qs(
-                          parts.query
-                      ).get(
-                          'skuId',
-                          ['']
-                      )[0].upper()
-
-
-                      # NORMALIZE M3 MODEL
-
-                      code = sku.removeprefix('K-')
+                          code = value[0].upper().removeprefix(
+                              'K-'
+                          )
 
 
-                      # VALIDATE MODEL NUMBER
+                          if (
 
-                      if re.fullmatch(
+                              key.lower() == 'skuid' and
 
-                          r'[A-Z0-9]+(?:-[A-Z0-9]+)+',
+                              re.fullmatch(
+                                  r'[A-Z0-9]+(?:-[A-Z0-9]+)+',
+                                  code
+                              )
 
-                          code
+                          ):
 
-                      ):
-
-                          products[parts.path] = code
+                              products[part.path] = code
 
 
-                  # PROGRESS REPORT
+              # ======================================
+              # LOAD COMPLETE CATALOGUE
+              # ======================================
 
-                  print(
+              for step in range(20):
 
-                      'Found',
+                  before = len(products)
 
-                      len(products),
 
-                      'of',
+                  for attempt in range(45):
 
-                      total
+                      read_links()
 
+                      text = page.locator(
+                          'body'
+                      ).inner_text()
+
+                      match = re.search(
+
+                          r'(\d+)\s+Results',
+
+                          text,
+
+                          re.I
+
+                      )
+
+
+                      if match and len(products) > before:
+
+                          break
+
+
+                      page.wait_for_timeout(1000)
+
+
+                  else:
+
+                      report(
+                          'Page title: ' +
+                          page.title()[:100]
+                      )
+
+                      report(
+                          'Links found: ' +
+                          str(page.locator('a[href]').count())
+                      )
+
+                      report(
+                          'Products identified: ' +
+                          str(len(products))
+                      )
+
+                      report(
+                          'Result count visible: ' +
+                          str(bool(match))
+                      )
+
+                      raise ValueError(
+                          'No catalogue progress. See Summary.'
+                      )
+
+
+                  # UPDATE PRODUCT COUNT
+
+                  total = int(match[1])
+
+                  report(
+                      f'Found {len(products)} of {total}'
                   )
 
-
-                  # STOP WHEN COMPLETE
 
                   if len(products) >= total:
 
@@ -202,28 +286,9 @@ jobs:
 
                   )
 
-                  more.first.evaluate(
-
-                      'el => el.click()',
-
+                  more.first.click(
                       timeout=15000
-
                   )
-
-
-                  # WAIT FOR NEW PRODUCTS
-
-                  page.wait_for_function(
-
-                      '([s,n]) => document.querySelectorAll(s).length > n',
-
-                      arg=[selector, before],
-
-                      timeout=45000
-
-                  )
-
-                  page.wait_for_timeout(1500)
 
 
               browser.close()
